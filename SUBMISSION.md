@@ -16,25 +16,39 @@ auditable real-time feed.
 - Repository: https://github.com/VexorHQ/solana-opportunity-feed
 
 ## Description (paste-ready)
-Solana Opportunity Feed compares two live views of the same market sentiment.
-Phoenix perpetuals show how leveraged traders are positioned right now:
-funding, open interest, mark vs oracle deviation, and volume. Jupiter
-prediction markets show what the crowd thinks will happen: event
-probabilities, price movement, and liquidity.
+**The question this answers:** could this be a real product that people will
+actually use?
 
-The app merges both into one ranked opportunity feed. Every item carries a
-deterministic score with direction, strength, risk, and plain-language
-reasons, plus the full component breakdown so anyone can audit why it ranked
-where it did. A sentiment pairs view lines up overlapping assets across the
-two venues, with an explicit warning that the contracts are not equivalent
-and the gap is not a risk-free hedge.
+**Who uses it:** Solana traders who already watch Phoenix perpetuals and
+Jupiter prediction markets. Their problem is not a lack of data. It is that
+the two most useful sentiment views on Solana live in separate tabs, update
+at different speeds, and cannot be compared or audited side by side.
 
-Data comes from public, keyless endpoints: Phoenix REST/WebSocket for perps
-and Jupiter's prediction events API. Source status and data age are always
-visible; if a source fails or goes stale, the UI says so and shows the last
-valid snapshot instead of inventing numbers. Each opportunity deep-links to
-the exact market on Phoenix or Jupiter, so users act on the venue itself.
-No wallet connection, no signatures, no trading execution inside the app.
+**What it does:** Solana Opportunity Feed merges both venues into one ranked,
+live feed. Phoenix shows how leveraged traders are positioned right now:
+funding, open interest, mark vs oracle deviation, and volume. Jupiter shows
+what the crowd thinks will happen: event probabilities, price movement, and
+liquidity. Every opportunity carries a deterministic score with direction,
+strength, risk, plain-language reasons, and the full component breakdown, so
+a trader can decide in seconds and an analyst can audit exactly why it
+ranked there.
+
+**Why it belongs on Solana:** the product only exists because Solana has
+live perps and prediction markets with public, keyless data. It streams
+Phoenix markets over WebSocket, polls Jupiter prediction events over REST,
+and deep-links every opportunity back to the exact market on the venue where
+the user acts. Remove Solana and there is no product left.
+
+**Proof it works end to end:** the demo is public and live, the repository
+is public, scoring and normalization are covered by unit tests, and source
+freshness is always visible. If a venue fails or goes stale, the interface
+says so and shows the last valid snapshot instead of inventing numbers. A
+sentiment pairs view lines up overlapping assets across both venues with an
+explicit warning that the contracts are not equivalent and the gap is not a
+risk-free hedge.
+
+No wallet connection, no signatures, and no trading execution inside the
+app. The feed finds and explains the opportunity; the venue executes it.
 
 ## What was built during the hackathon
 - Live Phoenix perps ingestion (REST metadata + WebSocket market stream).
