@@ -1,0 +1,88 @@
+export function MethodologyView() {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className="methodology-grid">
+        <section className="method-card">
+          <h3>Live Data Sources & Transport</h3>
+          <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
+            All market metrics are fetched directly from public, keyless Solana protocol APIs in
+            the browser—no fabricated figures, no backend proxy, and no wallet signatures.
+          </p>
+          <div className="method-formula mono">
+            <div>• Phoenix Metadata: GET https://perp-api.phoenix.trade/v1/view/markets</div>
+            <div>• Phoenix Live Stream: wss://perp-api.phoenix.trade/v1/ws (channel: market)</div>
+            <div>• Phoenix L2 Book: GET https://perp-api.phoenix.trade/v1/view/orderbook/{'{symbol}'}</div>
+            <div>• Jupiter Events: GET https://api.jup.ag/prediction/v1/events</div>
+            <div>• Jupiter L2 Book: GET https://api.jup.ag/prediction/v1/orderbook/{'{marketId}'}</div>
+          </div>
+          <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>
+            If a live endpoint fails or times out, the app displays the source as{' '}
+            <strong>Stale</strong> (falling back to the last valid browser snapshot in{' '}
+            <code>localStorage</code>) or <strong>Unavailable</strong> with the concrete HTTP/network
+            error.
+          </p>
+        </section>
+
+        <section className="method-card">
+          <h3>Phoenix Perps Deterministic Score (0–100)</h3>
+          <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
+            Measures derivatives positioning extremity, price impulse, oracle dislocation, and real
+            turnover depth. Phoenix baseline neutral funding is +0.00125%/h (+10.95% APR).
+          </p>
+          <div className="method-formula mono">
+            <div>1. Funding Deviation (0–32): min(32, |APR - 10.95%| / 45% × 32)</div>
+            <div>2. 24h Impulse (0–28): min(28, |24h Change%| / 15% × 28)</div>
+            <div>3. Mark/Oracle Basis (0–18): min(18, |Basis bps| / 25 × 18)</div>
+            <div>4. Liquidity Conviction (0–22): log10(24h Vol) [14] + log10(OI USD) [8]</div>
+          </div>
+          <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>
+            <strong>Perps Risk (0–100):</strong> Combines thin 24h turnover (&lt;$25K = 35 pts),
+            funding crowding extremity (25), mark/oracle dislocation &amp; after-hours equity/commodity
+            status (30), and volatility/OI cap utilization (20). Low &lt;32, Medium 32–59, High ≥60.
+          </p>
+        </section>
+
+        <section className="method-card">
+          <h3>Jupiter Prediction Deterministic Score (0–100)</h3>
+          <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
+            Evaluates real-money event liquidity, probability skew conviction, fresh 24h flow
+            velocity, quote spread tightness, and live session odds drift.
+          </p>
+          <div className="method-formula mono">
+            <div>1. 24h Volume (0–35): log10(24h USD Vol) scaled $100 → $10M</div>
+            <div>2. Odds Conviction (0–20): |Yes% - 50%| / 40% × 20 (×0.35 if ≥96% or ≤4%)</div>
+            <div>3. Turnover Velocity (0–20): min(20, (24h Vol / Total Vol) × 100)</div>
+            <div>4. Quote Tightness (0–15): (1 - min(Spread¢, 10) / 10) × 15</div>
+            <div>5. Session Odds Move (0–10): min(10, |Session Δ pp| × 2)</div>
+          </div>
+          <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>
+            <strong>Prediction Risk (0–100):</strong> Combines bid-ask slippage spread (0–40), thin
+            24h volume (&lt;$5K = 35 pts), and binary expiry/tail concentration (0–25).
+          </p>
+        </section>
+
+        <section className="method-card">
+          <h3>Cross-Venue Pairing &amp; Limitations</h3>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <li>
+              <strong>Non-equivalent payoffs:</strong> Perpetual futures track continuous spot/index
+              returns with funding payments; prediction markets settle binary 0/100¢ outcomes on
+              discrete date rules. Divergence is a sentiment cue, never a risk-free hedge.
+            </li>
+            <li>
+              <strong>Session-only probability delta:</strong> Jupiter’s public events endpoint
+              provides live bid/ask quotes and 24h volume without historical candle arrays, so
+              session odds delta (pp) starts at 0.0 on first browser capture and updates as local
+              snapshots accumulate.
+            </li>
+            <li>
+              <strong>Read-only &amp; non-custodial:</strong> The application never requests a
+              wallet connection, transaction signature, private key, or seed phrase, and never
+              executes trades internally.
+            </li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  );
+}
