@@ -56,6 +56,11 @@ export function App() {
 
   const [activeView, setActiveView] = useState<ActiveView>(initialUrlState.view);
   const [selectedId, setSelectedId] = useState<string | null>(initialUrlState.market);
+  // Explicit selections (deep link, heatmap/alert/pairs/inspector clicks) are
+  // pinned: opening them must never silently clear the user's filters, and
+  // filter sync must not bounce the inspector away from the clicked market.
+  const [pinnedSelectedId, setPinnedSelectedId] = useState<string | null>(initialUrlState.market);
+  const [lastSelectedItem, setLastSelectedItem] = useState<OpportunityItem | null>(null);
   const [hasAutoSelected, setHasAutoSelected] = useState<boolean>(Boolean(initialUrlState.market));
   const pendingUrlMarketRef = useRef<string | null>(initialUrlState.market);
 
@@ -127,6 +132,7 @@ export function App() {
     const onPopState = () => {
       const next = parseUrlState(window.location.search, window.location.hash);
       pendingUrlMarketRef.current = next.market;
+      setPinnedSelectedId(next.market);
       setHasAutoSelected(true);
       setActiveView(next.view);
       setVenueFilter(next.venue);
@@ -218,6 +224,14 @@ export function App() {
   useEffect(() => {
     if (selectedId === null || !allSourcesReady) return;
 
+    if (pinnedSelectedId === selectedId) {
+      // Pinned explicit selection: keep it (and every filter) even when it
+      // sits outside the current filter/view. Only release the pin when the
+      // market no longer exists in the settled feed at all.
+      if (items.some((it) => it.id === selectedId)) return;
+      setPinnedSelectedId(null);
+    }
+
     if (activeView === 'feed') {
       const stillVisible = filteredItems.some((it) => it.id === selectedId);
       if (stillVisible) {
@@ -249,20 +263,22 @@ export function App() {
       setSelectedId(null);
       syncUrl(urlState({ market: null }), 'replace');
     }
-  }, [activeView, allSourcesReady, filteredItems, pairs, selectedId, syncUrl, urlState]);
+  }, [activeView, allSourcesReady, filteredItems, items, pairs, pinnedSelectedId, selectedId, syncUrl, urlState]);
 
   const selectedItem = useMemo(() => {
     if (!selectedId || activeView === 'methodology') return null;
-    const inFeed = filteredItems.find((it) => it.id === selectedId);
-    if (inFeed) return inFeed;
-    // Before both sources settle (or in the pairs view before pairing is
-    // built), show the selected market itself rather than an empty
-    // inspector; the sync effect above revalidates once data is complete.
-    if (!allSourcesReady || activeView === 'pairs') {
-      return items.find((it) => it.id === selectedId) ?? null;
-    }
+    const found = items.find((it) => it.id === selectedId);
+    if (found) return found;
+    // During a refresh/reconnect the selected market may not have ticked
+    // back yet. Keep showing its last snapshot instead of closing the
+    // inspector or jumping to a different market.
+    if (!allSourcesReady && lastSelectedItem?.id === selectedId) return lastSelectedItem;
     return null;
-  }, [activeView, allSourcesReady, filteredItems, items, selectedId]);
+  }, [activeView, allSourcesReady, items, lastSelectedItem, selectedId]);
+
+  useEffect(() => {
+    if (selectedItem) setLastSelectedItem(selectedItem);
+  }, [selectedItem]);
 
   const pairedCounterpart = useMemo(() => {
     if (!selectedItem) return null;
@@ -272,31 +288,33 @@ export function App() {
   }, [selectedItem, pairs]);
 
   const handleChangeView = (nextView: ActiveView) => {
-    pendingUrlMarketRef.current = null;
-    const nextMarket = nextView === 'methodology' ? null : selectedId;
-    if (nextView === 'methodology' && selectedId !== null) {
-      setSelectedId(null);
-    }
+    // Switching views never clears the selected market or any filter;
+    // Methodology simply does not render the inspector, and returning to
+    // Feed/Pairs restores it.
     setActiveView(nextView);
-    syncUrl(urlState({ view: nextView, market: nextMarket }), 'push');
+    syncUrl(urlState({ view: nextView }), 'push');
   };
 
   const handleChangeVenueFilter = (nextVenue: VenueFilter) => {
+    setPinnedSelectedId(null);
     setVenueFilter(nextVenue);
     syncUrl(urlState({ venue: nextVenue }), 'push');
   };
 
   const handleChangeStrengthFilter = (nextStrength: StrengthFilter) => {
+    setPinnedSelectedId(null);
     setStrengthFilter(nextStrength);
     syncUrl(urlState({ strength: nextStrength }), 'push');
   };
 
   const handleChangeRiskFilter = (nextRisk: RiskFilter) => {
+    setPinnedSelectedId(null);
     setRiskFilter(nextRisk);
     syncUrl(urlState({ risk: nextRisk }), 'push');
   };
 
   const handleToggleWatchlistOnly = () => {
+    setPinnedSelectedId(null);
     const next = !watchlistOnly;
     setWatchlistOnly(next);
     syncUrl(urlState({ savedOnly: next }), 'push');
@@ -306,6 +324,7 @@ export function App() {
     // Typing must not close the inspector or drop ?market=...; the sync
     // effect revalidates the selection once data is ready and the market
     // genuinely falls outside the search. Replace (not push) per keystroke.
+    setPinnedSelectedId(null);
     setSearchQuery(nextQuery);
     syncUrl(urlState({ query: nextQuery }), 'replace');
   };
@@ -322,11 +341,13 @@ export function App() {
   };
 
   const handleChangeMinLiquidity = (next: number) => {
+    setPinnedSelectedId(null);
     setMinLiquidityUsd(next);
     syncUrl(urlState({ minLiquidityUsd: next }), 'push');
   };
 
   const handleChangeMinVolume = (next: number) => {
+    setPinnedSelectedId(null);
     setMinVolumeUsd(next);
     syncUrl(urlState({ minVolumeUsd: next }), 'push');
   };
@@ -342,6 +363,7 @@ export function App() {
   }, []);
 
   const handleResetFilters = () => {
+    setPinnedSelectedId(null);
     setVenueFilter('all');
     setStrengthFilter('all');
     setRiskFilter('all');
@@ -363,57 +385,29 @@ export function App() {
       }),
       'push',
     );
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   const handleSelectItem = (item: OpportunityItem) => {
+    // Explicit selection from feed/heatmap/alerts/pairs/calendar/watchlist/
+    // inspector counterpart: pin it and preserve every filter and URL
+    // parameter. The inspector shows the clicked market even when it sits
+    // outside the current filter; filters change only when the user
+    // changes them.
     pendingUrlMarketRef.current = null;
     setHasAutoSelected(true);
+    setPinnedSelectedId(item.id);
     const nextView = activeView === 'methodology' ? 'feed' : activeView;
     if (nextView !== activeView) setActiveView(nextView);
-
-    const overrides: Partial<AppUrlState> = { view: nextView, market: item.id };
-    if (nextView === 'feed') {
-      if (
-        (venueFilter === 'perp' && item.marketType !== 'perp') ||
-        (venueFilter === 'prediction' && item.marketType !== 'prediction') ||
-        (venueFilter === 'paired' && !pairedAssets.has(item.assetTag))
-      ) {
-        overrides.venue = 'all';
-        setVenueFilter('all');
-      }
-      if (
-        (strengthFilter === 'strong' && item.score.strength < 65) ||
-        (strengthFilter === 'moderate' && item.score.strength < 40)
-      ) {
-        overrides.strength = 'all';
-        setStrengthFilter('all');
-      }
-      if (riskFilter !== 'all' && item.score.risk !== riskFilter) {
-        overrides.risk = 'all';
-        setRiskFilter('all');
-      }
-      if (watchlistOnly && !watchlist.has(item.id)) {
-        overrides.savedOnly = false;
-        setWatchlistOnly(false);
-      }
-      if (searchQuery.trim() && !matchesSearchQuery(item, searchQuery)) {
-        overrides.query = '';
-        setSearchQuery('');
-      }
-      if (!passesLiquidityVolume(item, minLiquidityUsd, minVolumeUsd)) {
-        overrides.minLiquidityUsd = 0;
-        overrides.minVolumeUsd = 0;
-        setMinLiquidityUsd(0);
-        setMinVolumeUsd(0);
-      }
-    }
-
     setSelectedId(item.id);
-    syncUrl(urlState(overrides), 'push');
+    syncUrl(urlState({ view: nextView, market: item.id }), 'push');
   };
 
   const handleCloseInspector = () => {
     pendingUrlMarketRef.current = null;
+    setPinnedSelectedId(null);
     setHasAutoSelected(true);
     setSelectedId(null);
     syncUrl(urlState({ market: null }), 'push');
@@ -468,6 +462,8 @@ export function App() {
               watchlist={watchlist}
               onSelectItem={handleSelectItem}
               nowMs={nowMs}
+              isLoading={!allSourcesReady}
+              sessionHistory={sessionHistory}
             />
 
             <TraderTools

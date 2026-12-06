@@ -39,7 +39,9 @@ export function CrossVenueStrip({ pairs, isLoading, onSelectItem, onOpenPairsTab
         <div className="section-title">
           <span>Cross-Venue Sentiment Snapshot</span>
           <span className="section-note">
-            Phoenix perpetual positioning vs. Jupiter prediction probabilities (non-equivalent payoffs)
+            {isLoading
+              ? 'Loading Phoenix and Jupiter markets — pairs shown so far are partial…'
+              : 'Phoenix perpetual positioning vs. Jupiter prediction probabilities (non-equivalent payoffs)'}
           </span>
         </div>
         {pairs.length > 4 && (

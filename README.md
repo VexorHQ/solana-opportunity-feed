@@ -88,11 +88,11 @@ Overlapping assets (`BTC`, `ETH`, `SOL`, `XRP`, `DOGE`, `HYPE`, `NVDA`, `GOLD`) 
 - **Solana spot context:** deepest DexScreener Solana pair (public, keyless `GET https://api.dexscreener.com/tokens/v1/solana/{mint}`, verified live 2026-12-06) for SOL, JUP, ETH, BONK, PYTH, RAY — price, 24h change, liquidity, volume, deep-link, with live/stale/unavailable status and cached last-valid snapshot.
 - **Phoenix funding & OI heatmap:** funding extremes vs the +10.95% APR baseline, largest open interest, largest mark/oracle deviation, crowded long/short counts.
 - **Position risk calculator:** capital, leverage, entry, direction, risk % → notional, size, stop, risk USD/%, simplified isolated-margin liquidation estimate (0.5% maintenance; ignores fees/funding/tiers; educational only).
-- **Local threshold alerts:** strength / |funding APR| / extreme Yes probability, evaluated in-browser, settings in `localStorage`, no server.
+- **Local threshold alerts:** strength / |funding APR| / extreme Yes probability (two-tailed: ≤100−x% or ≥x%), evaluated in-browser, settings in `localStorage`, no server; the full triggered list can be expanded.
 - **CSV export** of the currently filtered feed. **Keyboard:** `/` focuses search, `1`/`2`/`3` switch Feed/Pairs/Methodology.
-- **Session trend sparklines:** mark price / Yes probability (and funding APR / spread in the inspector) sampled while the page stays open, throttled and capped — explicitly labeled session trend, not long history.
+- **Session trend sparklines:** mark price / Yes probability (and funding APR / spread in the inspector) sampled while the page stays open, throttled and capped — explicitly labeled session trend, not long history. Table, inspector, and watchlist all report the same page-open delta (perp price %, prediction odds pp) from one shared baseline; the scoring session-odds component separately uses the first local capture.
 - **Prediction expiry calendar:** soonest Jupiter close times from the verified `metadata.closeTime` (ISO) / sub-market `closeTime` (epoch seconds) fields; past or unknown close times are excluded, never estimated.
-- **Watchlist summary:** saved count, average strength, strongest saved market, average session move.
+- **Watchlist summary:** saved count, average strength, strongest saved market, average page-open move.
 - **Copy link:** copies the current view/filter/detail URL state for sharing.
 - **Compact density mode** for monitoring many markets, plus **minimum liquidity-proxy** (perp open interest / prediction total volume) and **minimum 24h volume** filters — all reflected in the URL.
 - **Selected-market risk panel:** funding, mark/oracle deviation, liquidity proxy, volume, and crowded/thin/stale warnings for the inspected market.

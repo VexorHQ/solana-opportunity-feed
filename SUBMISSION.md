@@ -67,7 +67,8 @@ app. The feed finds and explains the opportunity; the venue executes it.
   mark/oracle deviation, crowded long/short counts).
 - Position risk calculator (notional, size, stop, risk %, simplified
   liquidation estimate with disclaimer).
-- Local threshold alerts (strength/funding/probability, in-browser only),
+- Local threshold alerts (strength/funding/two-tailed extreme probability,
+  in-browser only, expandable list),
   filtered-feed CSV export, and keyboard shortcuts.
 - Session trend sparklines (page-open samples only, labeled as such),
   prediction expiry calendar from verified Jupiter close-time fields,

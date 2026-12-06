@@ -40,6 +40,8 @@ export function TraderTools({
   const heatmap = useMemo(() => buildPhoenixHeatmap(items), [items]);
   const [thresholds, setThresholds] = useState<AlertThresholds>(loadThresholds);
   const alerts = useMemo(() => evaluateAlerts(items, thresholds), [items, thresholds]);
+  const [showAllAlerts, setShowAllAlerts] = useState(false);
+  const visibleAlerts = showAllAlerts ? alerts : alerts.slice(0, 8);
 
   useEffect(() => {
     try {
@@ -190,12 +192,12 @@ export function TraderTools({
             setThresholds((t) => ({ ...t, minStrength: Number(v) || 0 })), '1')}
           {num('Min |funding| APR % (0=off)', String(thresholds.minAbsFundingAprPct), (v) =>
             setThresholds((t) => ({ ...t, minAbsFundingAprPct: Number(v) || 0 })), '1')}
-          {num('Extreme Yes % (0=off)', String(thresholds.minYesProbPct), (v) =>
+          {num('Extreme Yes % (≤100−x or ≥x; 0=off)', String(thresholds.minYesProbPct), (v) =>
             setThresholds((t) => ({ ...t, minYesProbPct: Number(v) || 0 })), '1')}
         </div>
         {alerts.length > 0 ? (
           <div className="alert-list">
-            {alerts.slice(0, 8).map((a, idx) => {
+            {visibleAlerts.map((a, idx) => {
               const item = items.find((i) => i.id === a.itemId);
               return (
                 <button
@@ -208,7 +210,16 @@ export function TraderTools({
                 </button>
               );
             })}
-            {alerts.length > 8 && <p className="tool-muted">+{alerts.length - 8} more triggered</p>}
+            {alerts.length > 8 && (
+              <button
+                type="button"
+                className="seg-btn"
+                aria-expanded={showAllAlerts}
+                onClick={() => setShowAllAlerts((v) => !v)}
+              >
+                {showAllAlerts ? 'Show fewer alerts' : `Show all ${alerts.length} alerts (+${alerts.length - 8} more)`}
+              </button>
+            )}
           </div>
         ) : (
           <p className="tool-muted">No thresholds triggered right now. Settings persist in this browser only.</p>

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { CalendarClock, Star } from 'lucide-react';
 import { formatSignedPct, formatUsdCompact, formatUtcTime } from '../lib/format';
-import { buildPredictionCalendar, summarizeWatchlist } from '../lib/traderTools';
+import { buildPredictionCalendar, SessionHistory, summarizeWatchlist } from '../lib/traderTools';
 import { OpportunityItem } from '../types';
 
 /**
@@ -13,21 +13,31 @@ export function MarketExtras({
   watchlist,
   onSelectItem,
   nowMs,
+  isLoading,
+  sessionHistory,
 }: {
   items: OpportunityItem[];
   watchlist: Set<string>;
   onSelectItem: (item: OpportunityItem) => void;
   nowMs: number;
+  /** True while sources are still loading; counts below are partial. */
+  isLoading: boolean;
+  sessionHistory: SessionHistory;
 }) {
   const calendar = useMemo(() => buildPredictionCalendar(items, nowMs, 6), [items, nowMs]);
-  const summary = useMemo(() => summarizeWatchlist(items, watchlist), [items, watchlist]);
+  const summary = useMemo(
+    () => summarizeWatchlist(items, watchlist, sessionHistory),
+    [items, watchlist, sessionHistory],
+  );
 
   return (
     <section className="trader-tools market-extras" aria-label="Prediction calendar and watchlist summary">
       <div className="tool-card">
         <div className="tool-head">
           <h3><CalendarClock size={15} /> Prediction expiry calendar</h3>
-          <span className="tool-muted">Soonest Jupiter close times</span>
+          <span className="tool-muted">
+            {isLoading ? 'Loading Jupiter markets — list may be partial…' : 'Soonest Jupiter close times'}
+          </span>
         </div>
         {calendar.length > 0 ? (
           <div className="alert-list">
@@ -49,8 +59,9 @@ export function MarketExtras({
           </div>
         ) : (
           <p className="tool-muted">
-            No upcoming Jupiter close times in the current feed. Close times come from the
-            events API; nothing is estimated.
+            {isLoading
+              ? 'Loading Jupiter markets…'
+              : 'No upcoming Jupiter close times in the current feed. Close times come from the events API; nothing is estimated.'}
           </p>
         )}
       </div>
@@ -60,7 +71,11 @@ export function MarketExtras({
           <h3><Star size={15} /> Watchlist summary</h3>
           <span className="tool-muted">
             {summary.savedCount} saved
-            {summary.missingCount > 0 ? ` · ${summary.missingCount} not in current feed` : ''}
+            {summary.missingCount > 0
+              ? isLoading
+                ? ` · ${summary.missingCount} not loaded yet`
+                : ` · ${summary.missingCount} not in current feed`
+              : ''}
           </span>
         </div>
         {summary.presentCount > 0 ? (
@@ -70,7 +85,7 @@ export function MarketExtras({
               <strong>{summary.avgStrength !== null ? summary.avgStrength.toFixed(0) : '—'}</strong>
             </span>
             <span>
-              Avg session move{' '}
+              Avg page-open move{' '}
               <strong>
                 {summary.avgSessionDelta !== null
                   ? formatSignedPct(summary.avgSessionDelta, 2)
@@ -88,7 +103,9 @@ export function MarketExtras({
           <p className="tool-muted">
             {summary.savedCount === 0
               ? 'No saved markets yet. Star a market to track its strength and session move here.'
-              : 'Saved markets are not in the current live feed.'}
+              : isLoading
+                ? 'Saved markets are still loading…'
+                : 'Saved markets are not in the current live feed.'}
           </p>
         )}
         <p className="tool-muted">

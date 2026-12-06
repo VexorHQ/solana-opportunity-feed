@@ -160,6 +160,12 @@ export function useOpportunityFeed(): OpportunityFeedState {
 
   // --- Phoenix Perps REST metadata + live WebSocket stream ---
   useEffect(() => {
+    // A (re)connect — including manual Refresh — streams markets back
+    // progressively. Until coverage settles again the source is not ready,
+    // so selection validation waits instead of treating a not-yet-ticked
+    // selected market as gone and jumping the inspector elsewhere.
+    phoenixReadyRef.current = false;
+    setPhoenixReady(false);
     let cancelled = false;
     let ws: WebSocket | null = null;
     let flushTimer: ReturnType<typeof setInterval> | null = null;
@@ -266,7 +272,7 @@ export function useOpportunityFeed(): OpportunityFeedState {
       try {
         setPhoenixStatus((prev) => ({
           ...prev,
-          state: prev.itemCount > 0 ? prev.state : 'connecting',
+          state: 'connecting',
           errorMessage: null,
         }));
         const { slot, metaBySymbol } = await fetchPhoenixMetadata();
@@ -348,6 +354,7 @@ export function useOpportunityFeed(): OpportunityFeedState {
 
   const refreshAll = useCallback(() => {
     setIsRefreshing(true);
+    setJupiterReady(false);
     setPhoenixConnectNonce((n) => n + 1);
     void loadJupiter().finally(() => {
       setTimeout(() => setIsRefreshing(false), 600);

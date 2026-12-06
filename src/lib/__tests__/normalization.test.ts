@@ -3,6 +3,7 @@ import { normalizeJupiterEvent } from '../jupiterApi';
 import {
   buildPhoenixOpportunityItem,
   normalizePerpAssetTag,
+  resolvePhoenixAssetClass,
   selectPhoenixSymbolsToStream,
 } from '../phoenixApi';
 
@@ -72,6 +73,27 @@ describe('Phoenix API normalization & validation', () => {
     expect(item?.deepLink).toBe('https://www.phoenix.trade/BTC');
     expect(item?.perp?.openInterestUsd).toBe(6_900_000);
     expect(item?.perp?.maxLeverage).toBe(40);
+  });
+});
+
+describe('Phoenix FX asset class', () => {
+  it('classifies known FX pairs as FX even when metadata says crypto or is missing', () => {
+    for (const symbol of ['EURUSD', 'GBPUSD', 'USDJPY']) {
+      expect(resolvePhoenixAssetClass(symbol, 'crypto')).toBe('fx');
+      expect(resolvePhoenixAssetClass(symbol, undefined)).toBe('fx');
+    }
+    expect(resolvePhoenixAssetClass('SOL', 'crypto')).toBe('crypto');
+    expect(resolvePhoenixAssetClass('NVDA', 'equities')).toBe('equities');
+    const fx = buildPhoenixOpportunityItem(
+      {
+        channel: 'market', symbol: 'EURUSD', dayNtlVlm: 1000, prevDayPx: 1.1,
+        markPx: 1.11, midPx: 1.11, funding: 0.0001, openInterest: 100, oraclePx: 1.11,
+      },
+      { symbol: 'EURUSD', marketStatus: 'active', metadata: { name: 'Euro / US Dollar', assetClass: 'crypto' } },
+      null, {}, Date.now(),
+    );
+    expect(fx?.perp?.assetClass).toBe('fx');
+    expect(fx?.subtitle).toContain('FX');
   });
 });
 

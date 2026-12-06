@@ -15,7 +15,7 @@ import {
 } from '../lib/format';
 import { fetchJupiterOrderbook } from '../lib/jupiterApi';
 import { fetchPhoenixOrderbook } from '../lib/phoenixApi';
-import { buildSelectedRiskSummary, SessionHistory, sparklinePoints } from '../lib/traderTools';
+import { buildSelectedRiskSummary, sessionDeltaForItem, SessionHistory, sparklinePoints } from '../lib/traderTools';
 import { directionBadgeClass, riskBadgeClass, strengthColor } from './FeedTable';
 
 interface MarketDetailPanelProps {
@@ -261,11 +261,16 @@ export function MarketDetailPanel({
             </div>
           </div>
           <div className="metric-box">
-            <div className="metric-label">24h Change / Session Δ</div>
+            <div className="metric-label">24h Change / Page-open Δ</div>
             <div
               className={`metric-value mono ${item.perp.change24hPct >= 0 ? 'pos' : 'neg'}`}
             >
-              {formatSignedPct(item.perp.change24hPct, 2)} ({formatSignedPct(item.perp.sessionPriceDeltaPct, 2)})
+              {formatSignedPct(item.perp.change24hPct, 2)} (
+              {(() => {
+                const delta = sessionDeltaForItem(item, sessionHistory);
+                return delta === null ? 'collecting…' : formatSignedPct(delta, 2);
+              })()}
+              )
             </div>
           </div>
           <div className="metric-box">
@@ -312,10 +317,14 @@ export function MarketDetailPanel({
               </div>
             </div>
             <div className="metric-box">
-              <div className="metric-label">Session Odds Δ</div>
+              <div className="metric-label">Page-open Odds Δ</div>
               <div className="metric-value mono">
-                {item.prediction.sessionProbDeltaPp >= 0 ? '+' : ''}
-                {item.prediction.sessionProbDeltaPp.toFixed(2)} pp
+                {(() => {
+                  const delta = sessionDeltaForItem(item, sessionHistory);
+                  return delta === null
+                    ? 'collecting…'
+                    : `${delta >= 0 ? '+' : ''}${delta.toFixed(2)} pp`;
+                })()}
               </div>
             </div>
           </div>

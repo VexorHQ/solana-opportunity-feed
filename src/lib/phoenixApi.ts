@@ -71,6 +71,20 @@ const PRIORITY_EQUITIES_COMMODITIES = new Set([
   'TLT',
 ]);
 
+const FX_SYMBOLS = new Set([
+  'EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'NZDUSD', 'USDCAD', 'USDCHF',
+  'EURGBP', 'EURJPY', 'GBPJPY', 'USDCNH', 'USDMXN', 'USDZAR', 'USDTRY',
+]);
+
+/**
+ * Resolve the display asset class. Known FX pairs are always FX even when
+ * venue metadata is missing or mislabels them as crypto.
+ */
+export function resolvePhoenixAssetClass(symbol: string, rawAssetClass?: string): string {
+  if (FX_SYMBOLS.has(symbol.toUpperCase())) return 'fx';
+  return rawAssetClass ?? 'crypto';
+}
+
 export function normalizePerpAssetTag(symbol: string): string {
   const clean = symbol.toUpperCase().replace(/^K(?=[A-Z]{3,})/, '');
   return clean;
@@ -126,7 +140,7 @@ export function buildPhoenixOpportunityItem(
   const oiCapUtilizationPct =
     openInterestCapBase !== null ? Math.min(100, (tick.openInterest / openInterestCapBase) * 100) : null;
   const maxLeverage = meta.leverageTiers?.[0]?.maxLeverage ?? 1;
-  const assetClass = meta.metadata?.assetClass ?? 'crypto';
+  const assetClass = resolvePhoenixAssetClass(tick.symbol, meta.metadata?.assetClass);
   const isAfterHours = Boolean(meta.commodityMetadata?.isAfterHours);
 
   const id = `phoenix:${tick.symbol}`;

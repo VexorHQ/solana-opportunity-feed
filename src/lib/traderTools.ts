@@ -154,10 +154,15 @@ export function evaluateAlerts(items: OpportunityItem[], t: AlertThresholds): Tr
         reason: `Funding ${item.perp.fundingAprPct.toFixed(1)}% APR (|x| ≥ ${t.minAbsFundingAprPct}%)`,
       });
     }
-    if (item.prediction && t.minYesProbPct > 0) {
+    if (item.prediction && t.minYesProbPct > 50) {
       const p = item.prediction.headlineMarket.yesProbPct;
-      if (p >= t.minYesProbPct || p <= 100 - t.minYesProbPct) {
-        out.push({ itemId: item.id, title: item.title, reason: `Yes probability ${p.toFixed(1)}% (extreme ≥ ${t.minYesProbPct}%)` });
+      const lowTail = 100 - t.minYesProbPct;
+      if (p >= t.minYesProbPct || p <= lowTail) {
+        out.push({
+          itemId: item.id,
+          title: item.title,
+          reason: `Yes probability ${p.toFixed(1)}% (extreme: ≤ ${lowTail.toFixed(0)}% or ≥ ${t.minYesProbPct}%)`,
+        });
       }
     }
   }
@@ -319,6 +324,25 @@ export function sparklinePoints(values: number[], width = 72, height = 22, pad =
 }
 
 /** Percent change first→last; null when not computable. */
+/**
+ * Page-open session delta in the unit shown everywhere (table sparkline,
+ * inspector, watchlist): perp price percent, prediction probability
+ * percentage points. One shared baseline — the first sample collected
+ * since this page opened — so every surface reports the same number.
+ * Distinct from the scoring baseline (first local capture, persisted).
+ */
+export function sessionDeltaForItem(
+  item: OpportunityItem,
+  history: SessionHistory,
+): number | null {
+  const series = history[item.id];
+  if (!series || series.length < 2) return null;
+  if (item.prediction) {
+    return series[series.length - 1].primary - series[0].primary;
+  }
+  return sessionChangePct(series);
+}
+
 export function sessionChangePct(series: SessionPoint[] | undefined): number | null {
   if (!series || series.length < 2) return null;
   const first = series[0].primary;
@@ -422,15 +446,18 @@ export interface WatchlistSummary {
 export function summarizeWatchlist(
   items: OpportunityItem[],
   watchlist: Set<string>,
+  sessionHistory: SessionHistory = {},
 ): WatchlistSummary {
   const present = items.filter((i) => watchlist.has(i.id));
   const strongest =
     present.length > 0
       ? [...present].sort((a, b) => b.score.strength - a.score.strength)[0]
       : null;
-  const deltas = present.map((i) =>
-    i.perp ? i.perp.sessionPriceDeltaPct : (i.prediction?.sessionProbDeltaPp ?? 0),
-  );
+  // Same page-open baseline as the sparkline/inspector; markets with fewer
+  // than two samples are excluded rather than counted as zero move.
+  const deltas = present
+    .map((i) => sessionDeltaForItem(i, sessionHistory))
+    .filter((d): d is number => d !== null);
   return {
     savedCount: watchlist.size,
     presentCount: present.length,

@@ -23,6 +23,11 @@ export function SentimentPairsView({ pairs, isLoading, onInspect }: SentimentPai
         </div>
       </div>
 
+      {isLoading && pairs.length > 0 && (
+        <div className="method-card" style={{ color: 'var(--text-muted)', textAlign: 'center' }} role="status">
+          Loading Phoenix and Jupiter markets — pairs shown so far are partial…
+        </div>
+      )}
       {pairs.length === 0 ? (
         <div className="method-card" style={{ color: 'var(--text-muted)', textAlign: 'center' }}>
           {isLoading

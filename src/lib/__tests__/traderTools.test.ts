@@ -11,6 +11,7 @@ import {
   normalizeDexSpot,
   passesLiquidityVolume,
   sessionChangePct,
+  sessionDeltaForItem,
   sparklinePoints,
   summarizeWatchlist,
 } from '../traderTools';
@@ -80,6 +81,23 @@ describe('evaluateAlerts', () => {
     const alerts = evaluateAlerts(items, { minStrength: 80, minAbsFundingAprPct: 60, minYesProbPct: 0 });
     expect(alerts).toHaveLength(2);
     expect(evaluateAlerts(items, { minStrength: 0, minAbsFundingAprPct: 0, minYesProbPct: 0 })).toHaveLength(0);
+  });
+});
+
+describe('evaluateAlerts extreme probability label', () => {
+  it('labels the low tail honestly and ignores non-extreme thresholds', () => {
+    const low = predictionItem('LOW', null, 5.7);
+    const alerts = evaluateAlerts([low], { minStrength: 0, minAbsFundingAprPct: 0, minYesProbPct: 90 });
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0].reason).toContain('≤ 10% or ≥ 90%');
+    const high = predictionItem('HIGH', null, 95);
+    expect(
+      evaluateAlerts([high], { minStrength: 0, minAbsFundingAprPct: 0, minYesProbPct: 90 })[0].reason,
+    ).toContain('≤ 10% or ≥ 90%');
+    // Threshold at/below 50 would match everything; treated as disabled.
+    expect(
+      evaluateAlerts([low], { minStrength: 0, minAbsFundingAprPct: 0, minYesProbPct: 40 }),
+    ).toHaveLength(0);
   });
 });
 
@@ -191,6 +209,30 @@ describe('prediction expiry calendar', () => {
   });
 });
 
+describe('sessionDeltaForItem shared baseline', () => {
+  it('reports perp percent and prediction pp from the same page-open series', () => {
+    const perp = perpItem('SOL', 11, 1000, 0);
+    const pred = predictionItem('A', null, 51);
+    const history = {
+      [perp.id]: [
+        { t: 0, primary: 100, secondary: 10 },
+        { t: 6000, primary: 110, secondary: 10 },
+      ],
+      [pred.id]: [
+        { t: 0, primary: 50, secondary: 1 },
+        { t: 6000, primary: 51, secondary: 1 },
+      ],
+    };
+    expect(sessionDeltaForItem(perp, history)).toBeCloseTo(10);
+    // 50% -> 51% is +1 pp, not +2 percent.
+    expect(sessionDeltaForItem(pred, history)).toBeCloseTo(1);
+    expect(sessionDeltaForItem(perp, {})).toBeNull();
+    expect(
+      sessionDeltaForItem(perp, { [perp.id]: [{ t: 0, primary: 100, secondary: 10 }] }),
+    ).toBeNull();
+  });
+});
+
 describe('watchlist summary', () => {
   it('counts present/missing and averages strength', () => {
     const items = [perpItem('SOL', 11, 1000, 0, 80), predictionItem('A', null, 60, 5000, 50000, 40)];
@@ -201,6 +243,16 @@ describe('watchlist summary', () => {
     expect(summary.avgStrength).toBe(60);
     expect(summary.strongest?.id).toBe('phoenix:SOL');
     expect(summarizeWatchlist(items, new Set()).avgStrength).toBeNull();
+    // Page-open move only counts markets with >=2 samples, never zero-fills.
+    const history = {
+      'phoenix:SOL': [
+        { t: 0, primary: 100, secondary: 10 },
+        { t: 6000, primary: 104, secondary: 10 },
+      ],
+    };
+    const withHistory = summarizeWatchlist(items, new Set(['phoenix:SOL', 'jupiter:A']), history);
+    expect(withHistory.avgSessionDelta).toBeCloseTo(4);
+    expect(summarizeWatchlist(items, new Set(['phoenix:SOL'])).avgSessionDelta).toBeNull();
   });
 });
 

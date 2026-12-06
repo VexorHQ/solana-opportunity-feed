@@ -11,7 +11,7 @@ import {
   MIN_LIQUIDITY_OPTIONS,
   MIN_VOLUME_OPTIONS,
   SessionHistory,
-  sessionChangePct,
+  sessionDeltaForItem,
   sparklinePoints,
 } from '../lib/traderTools';
 
@@ -97,7 +97,7 @@ export function SessionSparkline({
   height?: number;
 }) {
   const series = sessionHistory[item.id] ?? [];
-  const change = sessionChangePct(series);
+  const change = sessionDeltaForItem(item, sessionHistory);
   const values = series.map((pt) => pt.primary);
   const points = sparklinePoints(values, width, height);
   const stroke = change === null || change >= 0 ? '#10b981' : '#f87171';
@@ -120,7 +120,9 @@ export function SessionSparkline({
       )}
       {change !== null && (
         <span className={`mono ${change >= 0 ? 'pos' : 'neg'}`} style={{ fontSize: 11 }}>
-          {formatSignedPct(change, 2)}
+          {item.prediction
+            ? `${change >= 0 ? '+' : ''}${change.toFixed(2)} pp`
+            : formatSignedPct(change, 2)}
         </span>
       )}
     </span>
