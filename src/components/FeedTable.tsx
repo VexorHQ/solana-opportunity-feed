@@ -93,8 +93,14 @@ function KeyMetricsCell({ item }: { item: OpportunityItem }) {
           ({hm.spreadPp.toFixed(1)}¢ sprd)
         </span>
       </div>
-      <div className="key-metrics-sub" title={hm.title}>
-        {hm.title} · <span className="mono">{formatUsdCompact(pred.volume24hUsd)}</span> 24h
+      <div
+        className="key-metrics-sub key-metrics-sub-pred"
+        title={`${hm.title} · ${formatUsdCompact(pred.volume24hUsd)} 24h`}
+      >
+        <span className="key-metrics-sub-title">{hm.title}</span>
+        <span className="mono key-metrics-sub-vol">
+          · {formatUsdCompact(pred.volume24hUsd)} 24h
+        </span>
       </div>
     </div>
   );
@@ -251,7 +257,7 @@ export function FeedTable({
                               <div className="market-name" title={item.title}>
                                 {item.title}
                               </div>
-                              <div className="market-sub">
+                              <div className="market-sub" title={`${item.subtitle}${hasPair ? ' · Paired' : ''}`}>
                                 {item.subtitle}
                                 {hasPair ? ' · Paired' : ''}
                               </div>

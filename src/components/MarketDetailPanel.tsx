@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ExternalLink, ShieldAlert, Star, X } from 'lucide-react';
 import {
   JupiterOrderbookSnapshot,
@@ -83,6 +83,13 @@ export function MarketDetailPanel({
   const [jupiterOb, setJupiterOb] = useState<JupiterOrderbookSnapshot | null>(null);
   const [obError, setObError] = useState<string | null>(null);
   const [obLoading, setObLoading] = useState(false);
+  const panelRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (panelRef.current) {
+      panelRef.current.scrollTop = 0;
+    }
+  }, [item.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -120,7 +127,7 @@ export function MarketDetailPanel({
     item.score.risk === 'High' ? '#f87171' : item.score.risk === 'Medium' ? '#fbbf24' : '#34d399';
 
   return (
-    <aside className="inspector-panel" aria-label="Market detail inspector">
+    <aside ref={panelRef} className="inspector-panel" aria-label="Market detail inspector">
       <div className="inspector-header">
         <div style={{ minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6, flexWrap: 'wrap' }}>

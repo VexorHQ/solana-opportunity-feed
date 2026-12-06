@@ -61,20 +61,24 @@ export function CrossVenueStrip({ pairs, onSelectItem, onOpenPairsTab }: CrossVe
               </div>
 
               <div className="pair-legs">
-                <div>
+                <div className="pair-leg">
                   <div className="pair-leg-label">Phoenix Perp</div>
-                  <div className={`pair-leg-val mono ${perp.change24hPct >= 0 ? 'pos' : 'neg'}`}>
-                    {formatPrice(perp.markPx)} ({formatSignedPct(perp.change24hPct, 1)})
+                  <div className="pair-leg-val-row mono">
+                    <span className="pair-leg-price">{formatPrice(perp.markPx)}</span>
+                    <span className={`pair-leg-pct ${perp.change24hPct >= 0 ? 'pos' : 'neg'}`}>
+                      {formatSignedPct(perp.change24hPct, 1)}
+                    </span>
                   </div>
                   <div className="pair-leg-sub mono">
                     1h fund {formatSignedPct(perp.funding1hPct, 4)}
                   </div>
                 </div>
 
-                <div>
+                <div className="pair-leg">
                   <div className="pair-leg-label">Jupiter Odds</div>
-                  <div className="pair-leg-val mono" style={{ color: 'var(--text-primary)' }}>
-                    {hm.yesProbPct.toFixed(1)}% Yes
+                  <div className="pair-leg-val-row mono">
+                    <span className="pair-leg-price">{hm.yesProbPct.toFixed(1)}%</span>
+                    <span className="pair-leg-tag">Yes</span>
                   </div>
                   <div className="pair-leg-sub" title={`${pred.title} — ${hm.title}`}>
                     {hm.title}
