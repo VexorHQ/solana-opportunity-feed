@@ -69,14 +69,14 @@ function KeyMetricsCell({ item }: { item: OpportunityItem }) {
   if (item.perp) {
     const p = item.perp;
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 165 }}>
+      <div className="key-metrics-cell">
         <div className="mono" style={{ fontSize: 12, fontWeight: 600 }}>
           {formatPrice(p.markPx)}{' '}
           <span className={p.change24hPct >= 0 ? 'pos' : 'neg'}>
             {formatSignedPct(p.change24hPct, 2)}
           </span>
         </div>
-        <div className="mono" style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+        <div className="key-metrics-sub mono">
           Fund {formatSignedPct(p.funding1hPct, 4)}/h · OI {formatUsdCompact(p.openInterestUsd)}
         </div>
       </div>
@@ -86,24 +86,14 @@ function KeyMetricsCell({ item }: { item: OpportunityItem }) {
   const pred = item.prediction!;
   const hm = pred.headlineMarket;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 175 }}>
+    <div className="key-metrics-cell">
       <div className="mono" style={{ fontSize: 12, fontWeight: 600 }}>
         {hm.yesProbPct.toFixed(1)}% Yes{' '}
         <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
           ({hm.spreadPp.toFixed(1)}¢ sprd)
         </span>
       </div>
-      <div
-        style={{
-          fontSize: 11,
-          color: 'var(--text-secondary)',
-          maxWidth: 195,
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-        }}
-        title={hm.title}
-      >
+      <div className="key-metrics-sub" title={hm.title}>
         {hm.title} · <span className="mono">{formatUsdCompact(pred.volume24hUsd)}</span> 24h
       </div>
     </div>
@@ -311,11 +301,9 @@ export function FeedTable({
 
                         <td>
                           <div
-                            className="mono"
+                            className="mono freshness-cell"
                             style={{
-                              fontSize: 11,
                               color: item.isStale ? '#fbbf24' : 'var(--text-secondary)',
-                              whiteSpace: 'nowrap',
                             }}
                           >
                             {item.isStale ? 'STALE · ' : ''}

@@ -107,7 +107,7 @@ export function App() {
       !hasAutoSelected &&
       filteredItems.length > 0 &&
       typeof window !== 'undefined' &&
-      window.innerWidth >= 1180
+      window.innerWidth >= 1381
     ) {
       setSelectedId(filteredItems[0].id);
       setHasAutoSelected(true);
@@ -180,7 +180,7 @@ export function App() {
 
               {selectedItem && (
                 <div className="inspector-overlay" onClick={() => setSelectedId(null)}>
-                  <div onClick={(e) => e.stopPropagation()} style={{ width: '100%' }}>
+                  <div className="inspector-drawer-shell" onClick={(e) => e.stopPropagation()}>
                     <MarketDetailPanel
                       item={selectedItem}
                       pairedCounterpart={pairedCounterpart}
@@ -203,7 +203,7 @@ export function App() {
 
             {selectedItem && (
               <div className="inspector-overlay" onClick={() => setSelectedId(null)}>
-                <div onClick={(e) => e.stopPropagation()} style={{ width: '100%' }}>
+                <div className="inspector-drawer-shell" onClick={(e) => e.stopPropagation()}>
                   <MarketDetailPanel
                     item={selectedItem}
                     pairedCounterpart={pairedCounterpart}
