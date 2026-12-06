@@ -1,4 +1,5 @@
-import { ExternalLink, Search, Star } from 'lucide-react';
+import { useState } from 'react';
+import { Check, ExternalLink, Link2, Rows3, Search, Star } from 'lucide-react';
 import { OpportunityItem, RiskLevel } from '../types';
 import {
   formatPrice,
@@ -6,11 +7,19 @@ import {
   formatSignedPct,
   formatUsdCompact,
 } from '../lib/format';
+import {
+  MIN_LIQUIDITY_OPTIONS,
+  MIN_VOLUME_OPTIONS,
+  SessionHistory,
+  sessionChangePct,
+  sparklinePoints,
+} from '../lib/traderTools';
 
 export type VenueFilter = 'all' | 'perp' | 'prediction' | 'paired';
 export type StrengthFilter = 'all' | 'strong' | 'moderate';
 export type RiskFilter = 'all' | RiskLevel;
 export type SortField = 'strength' | 'volume' | 'risk' | 'recent';
+export type DensityMode = 'comfortable' | 'compact';
 
 interface FeedTableProps {
   items: OpportunityItem[];
@@ -31,6 +40,14 @@ interface FeedTableProps {
   onChangeSearchQuery: (q: string) => void;
   sortField: SortField;
   onChangeSortField: (s: SortField) => void;
+  density: DensityMode;
+  onToggleDensity: () => void;
+  minLiquidityUsd: number;
+  onChangeMinLiquidity: (v: number) => void;
+  minVolumeUsd: number;
+  onChangeMinVolume: (v: number) => void;
+  onCopyLink: () => Promise<boolean>;
+  sessionHistory: SessionHistory;
   /** True while either source is still in its initial load. */
   isLoading: boolean;
   onResetFilters: () => void;
@@ -66,6 +83,48 @@ function AvatarBadge({ item }: { item: OpportunityItem }) {
     );
   }
   return <div className="market-avatar mono">{item.assetTag.slice(0, 3)}</div>;
+}
+
+export function SessionSparkline({
+  item,
+  sessionHistory,
+  width = 72,
+  height = 22,
+}: {
+  item: OpportunityItem;
+  sessionHistory: SessionHistory;
+  width?: number;
+  height?: number;
+}) {
+  const series = sessionHistory[item.id] ?? [];
+  const change = sessionChangePct(series);
+  const values = series.map((pt) => pt.primary);
+  const points = sparklinePoints(values, width, height);
+  const stroke = change === null || change >= 0 ? '#10b981' : '#f87171';
+  const label = item.perp ? 'mark price' : 'Yes probability';
+  return (
+    <span
+      className="session-spark"
+      title={
+        series.length < 2
+          ? `Session trend (${label}) collects while this page stays open — not long history.`
+          : `Session trend (${label}) since page open, ${series.length} samples — not long history.`
+      }
+    >
+      {points ? (
+        <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+          <polyline points={points} fill="none" stroke={stroke} strokeWidth="1.5" />
+        </svg>
+      ) : (
+        <span className="tool-muted">collecting…</span>
+      )}
+      {change !== null && (
+        <span className={`mono ${change >= 0 ? 'pos' : 'neg'}`} style={{ fontSize: 11 }}>
+          {formatSignedPct(change, 2)}
+        </span>
+      )}
+    </span>
+  );
 }
 
 function KeyMetricsCell({ item }: { item: OpportunityItem }) {
@@ -128,10 +187,26 @@ export function FeedTable({
   onChangeSearchQuery,
   sortField,
   onChangeSortField,
+  density,
+  onToggleDensity,
+  minLiquidityUsd,
+  onChangeMinLiquidity,
+  minVolumeUsd,
+  onChangeMinVolume,
+  onCopyLink,
+  sessionHistory,
   isLoading,
   onResetFilters,
   nowMs,
 }: FeedTableProps) {
+  const [copied, setCopied] = useState(false);
+  const handleCopy = async () => {
+    const ok = await onCopyLink();
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div className="filter-bar">
@@ -179,6 +254,33 @@ export function FeedTable({
             <option value="High">High Risk</option>
           </select>
 
+          <select
+            className="select-input"
+            aria-label="Minimum liquidity proxy"
+            title="Liquidity proxy: perp open interest / prediction total volume"
+            value={minLiquidityUsd}
+            onChange={(e) => onChangeMinLiquidity(Number(e.target.value))}
+          >
+            {MIN_LIQUIDITY_OPTIONS.map((v) => (
+              <option key={v} value={v}>
+                {v === 0 ? 'Liquidity: Any' : `Liquidity ≥ ${formatUsdCompact(v)}`}
+              </option>
+            ))}
+          </select>
+
+          <select
+            className="select-input"
+            aria-label="Minimum 24h volume"
+            value={minVolumeUsd}
+            onChange={(e) => onChangeMinVolume(Number(e.target.value))}
+          >
+            {MIN_VOLUME_OPTIONS.map((v) => (
+              <option key={v} value={v}>
+                {v === 0 ? 'Volume 24h: Any' : `Volume ≥ ${formatUsdCompact(v)}`}
+              </option>
+            ))}
+          </select>
+
           <button
             type="button"
             className={`btn-icon ${watchlistOnly ? 'starred' : ''}`}
@@ -217,10 +319,29 @@ export function FeedTable({
             <option value="risk">Sort: Lowest Risk</option>
             <option value="recent">Sort: Freshness</option>
           </select>
+
+          <button
+            type="button"
+            className={`btn-icon ${density === 'compact' ? 'starred' : ''}`}
+            onClick={onToggleDensity}
+            aria-pressed={density === 'compact'}
+            title="Toggle compact table density"
+          >
+            <Rows3 size={13} /> {density === 'compact' ? 'Compact' : 'Comfortable'}
+          </button>
+
+          <button
+            type="button"
+            className="btn-icon"
+            onClick={handleCopy}
+            title="Copy link to this view, filters, and selected market"
+          >
+            {copied ? <Check size={13} /> : <Link2 size={13} />} {copied ? 'Copied' : 'Copy link'}
+          </button>
         </div>
       </div>
 
-      <div className="feed-panel">
+      <div className={`feed-panel ${density === 'compact' ? 'compact' : ''}`}>
         {items.length === 0 ? (
           <div
             className="feed-empty-state"
@@ -257,6 +378,7 @@ export function FeedTable({
                     <th>Market</th>
                     <th>Venue</th>
                     <th>Live Pricing / Flow</th>
+                    <th title="Trend since this page opened — not long history">Session trend</th>
                     <th>Direction</th>
                     <th>Strength</th>
                     <th>Risk</th>
@@ -303,6 +425,10 @@ export function FeedTable({
 
                         <td>
                           <KeyMetricsCell item={item} />
+                        </td>
+
+                        <td>
+                          <SessionSparkline item={item} sessionHistory={sessionHistory} />
                         </td>
 
                         <td>
@@ -481,6 +607,7 @@ export function FeedTable({
                     <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                       {item.score.reasons[0]}
                     </div>
+                    <SessionSparkline item={item} sessionHistory={sessionHistory} width={96} />
                   </div>
                 );
               })}

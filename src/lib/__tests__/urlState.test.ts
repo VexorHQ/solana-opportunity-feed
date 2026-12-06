@@ -84,3 +84,26 @@ describe('Deep-link URL state serialization & parsing', () => {
     expect(reset).toBe('/solana-perps-prediction/?utm_source=demo');
   });
 });
+
+
+describe('density and liquidity/volume URL state', () => {
+  it('parses compact density and allowed thresholds, rejects others', () => {
+    expect(parseUrlState('?density=compact&minLiq=100000&minVol=1000000')).toEqual({
+      ...DEFAULT_URL_STATE,
+      density: 'compact',
+      minLiquidityUsd: 100000,
+      minVolumeUsd: 1000000,
+    });
+    expect(parseUrlState('?density=wide&minLiq=123&minVol=-5')).toEqual(DEFAULT_URL_STATE);
+  });
+  it('round-trips density and thresholds', () => {
+    const state = {
+      ...DEFAULT_URL_STATE,
+      density: 'compact' as const,
+      minLiquidityUsd: 10000,
+      minVolumeUsd: 10000000,
+    };
+    const url = buildUrlFromState('https://user.github.io/solana-opportunity-feed/', state);
+    expect(parseUrlState(url.slice(url.indexOf('?')))).toEqual(state);
+  });
+});

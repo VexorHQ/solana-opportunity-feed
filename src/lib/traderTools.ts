@@ -248,3 +248,253 @@ export function normalizeDexSpot(payload: unknown, symbol: string): SpotContext 
     url: p.url ?? 'https://dexscreener.com/solana',
   };
 }
+
+/* ---------- Session trend sparklines (page-open history only) ---------- */
+
+export interface SessionPoint {
+  t: number;
+  /** Mark price (perp) or Yes probability % (prediction). */
+  primary: number;
+  /** Funding APR % (perp) or spread pp (prediction). */
+  secondary: number;
+}
+
+export type SessionHistory = Record<string, SessionPoint[]>;
+
+export function sessionPointFor(item: OpportunityItem, nowMs: number): SessionPoint | null {
+  if (item.perp) {
+    return { t: nowMs, primary: item.perp.markPx, secondary: item.perp.fundingAprPct };
+  }
+  if (item.prediction) {
+    return {
+      t: nowMs,
+      primary: item.prediction.headlineMarket.yesProbPct,
+      secondary: item.prediction.headlineMarket.spreadPp,
+    };
+  }
+  return null;
+}
+
+/**
+ * Append a point to a session series, throttled by minIntervalMs and capped
+ * at maxPoints. Returns the same array reference when nothing changed so
+ * callers can skip re-renders. This is page-open history only — never a
+ * substitute for long price history.
+ */
+export function appendSessionPoint(
+  series: SessionPoint[] | undefined,
+  point: SessionPoint,
+  maxPoints = 60,
+  minIntervalMs = 5_000,
+): SessionPoint[] {
+  if (!Number.isFinite(point.primary) || !Number.isFinite(point.secondary)) {
+    return series ?? [];
+  }
+  const prev = series ?? [];
+  const last = prev[prev.length - 1];
+  if (last && point.t - last.t < minIntervalMs) return prev;
+  const next = [...prev, point];
+  return next.length > maxPoints ? next.slice(next.length - maxPoints) : next;
+}
+
+/** SVG polyline points string for values, scaled into width×height with padding. */
+export function sparklinePoints(values: number[], width = 72, height = 22, pad = 2): string {
+  const finite = values.filter((v) => Number.isFinite(v));
+  if (finite.length === 0) return '';
+  if (finite.length === 1) {
+    const y = height / 2;
+    return `${pad},${y.toFixed(1)} ${(width - pad).toFixed(1)},${y.toFixed(1)}`;
+  }
+  const min = Math.min(...finite);
+  const max = Math.max(...finite);
+  const span = max - min || 1;
+  const stepX = (width - pad * 2) / (finite.length - 1);
+  return finite
+    .map((v, i) => {
+      const x = pad + i * stepX;
+      const y = pad + (1 - (v - min) / span) * (height - pad * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+}
+
+/** Percent change first→last; null when not computable. */
+export function sessionChangePct(series: SessionPoint[] | undefined): number | null {
+  if (!series || series.length < 2) return null;
+  const first = series[0].primary;
+  const last = series[series.length - 1].primary;
+  if (!Number.isFinite(first) || first === 0) return null;
+  return ((last - first) / Math.abs(first)) * 100;
+}
+
+/* ---------- Liquidity / volume filters ---------- */
+
+/**
+ * Liquidity proxy available in the feed without extra requests:
+ * perp open interest USD; prediction total traded volume USD.
+ * Labeled as a proxy in the UI — it is not orderbook depth.
+ */
+export function itemLiquidityProxyUsd(item: OpportunityItem): number {
+  return item.perp?.openInterestUsd ?? item.prediction?.totalVolumeUsd ?? 0;
+}
+
+export function itemVolume24hUsd(item: OpportunityItem): number {
+  return item.perp?.volume24hUsd ?? item.prediction?.volume24hUsd ?? 0;
+}
+
+export const MIN_LIQUIDITY_OPTIONS = [0, 10_000, 100_000, 1_000_000] as const;
+export const MIN_VOLUME_OPTIONS = [0, 10_000, 100_000, 1_000_000, 10_000_000] as const;
+
+export function passesLiquidityVolume(
+  item: OpportunityItem,
+  minLiquidityUsd: number,
+  minVolumeUsd: number,
+): boolean {
+  if (minLiquidityUsd > 0 && itemLiquidityProxyUsd(item) < minLiquidityUsd) return false;
+  if (minVolumeUsd > 0 && itemVolume24hUsd(item) < minVolumeUsd) return false;
+  return true;
+}
+
+/* ---------- Prediction expiry calendar ---------- */
+
+export interface PredictionCalendarEntry {
+  item: OpportunityItem;
+  closeAtMs: number;
+  msRemaining: number;
+  countdownLabel: string;
+}
+
+/** Verified fields: metadata.closeTime (ISO) and sub-market closeTime (epoch s). */
+export function predictionCloseAtMs(item: OpportunityItem): number | null {
+  const pred = item.prediction;
+  if (!pred) return null;
+  if (pred.closeTimeIso) {
+    const parsed = Date.parse(pred.closeTimeIso);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  const sec = pred.headlineMarket.closeTimeSec;
+  if (sec != null && Number.isFinite(sec) && sec > 0) return sec * 1000;
+  return null;
+}
+
+export function formatCountdown(msRemaining: number): string {
+  if (msRemaining <= 0) return 'closing now';
+  const minutes = Math.floor(msRemaining / 60_000);
+  if (minutes < 60) return `${Math.max(1, minutes)}m left`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours}h ${minutes % 60}m left`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ${hours % 24}h left`;
+}
+
+/** Soonest-closing active prediction events; past/unknown close times excluded. */
+export function buildPredictionCalendar(
+  items: OpportunityItem[],
+  nowMs: number,
+  limit = 6,
+): PredictionCalendarEntry[] {
+  const entries: PredictionCalendarEntry[] = [];
+  for (const item of items) {
+    const closeAtMs = predictionCloseAtMs(item);
+    if (closeAtMs === null || closeAtMs <= nowMs) continue;
+    entries.push({
+      item,
+      closeAtMs,
+      msRemaining: closeAtMs - nowMs,
+      countdownLabel: formatCountdown(closeAtMs - nowMs),
+    });
+  }
+  return entries.sort((a, b) => a.closeAtMs - b.closeAtMs).slice(0, limit);
+}
+
+/* ---------- Watchlist summary ---------- */
+
+export interface WatchlistSummary {
+  savedCount: number;
+  presentCount: number;
+  missingCount: number;
+  avgStrength: number | null;
+  strongest: OpportunityItem | null;
+  /** Mean session move of present saved markets (perp % / prediction pp mixed as reported). */
+  avgSessionDelta: number | null;
+}
+
+export function summarizeWatchlist(
+  items: OpportunityItem[],
+  watchlist: Set<string>,
+): WatchlistSummary {
+  const present = items.filter((i) => watchlist.has(i.id));
+  const strongest =
+    present.length > 0
+      ? [...present].sort((a, b) => b.score.strength - a.score.strength)[0]
+      : null;
+  const deltas = present.map((i) =>
+    i.perp ? i.perp.sessionPriceDeltaPct : (i.prediction?.sessionProbDeltaPp ?? 0),
+  );
+  return {
+    savedCount: watchlist.size,
+    presentCount: present.length,
+    missingCount: Math.max(0, watchlist.size - present.length),
+    avgStrength:
+      present.length > 0
+        ? present.reduce((s, i) => s + i.score.strength, 0) / present.length
+        : null,
+    strongest,
+    avgSessionDelta:
+      deltas.length > 0 ? deltas.reduce((s, d) => s + d, 0) / deltas.length : null,
+  };
+}
+
+/* ---------- Selected-market risk summary ---------- */
+
+export interface SelectedRiskSummary {
+  rows: Array<{ label: string; value: string }>;
+  warnings: string[];
+}
+
+export function buildSelectedRiskSummary(item: OpportunityItem): SelectedRiskSummary {
+  const rows: Array<{ label: string; value: string }> = [];
+  const warnings: string[] = [];
+  const liquidity = itemLiquidityProxyUsd(item);
+  const volume = itemVolume24hUsd(item);
+
+  if (item.perp) {
+    const p = item.perp;
+    rows.push({ label: 'Funding APR', value: `${p.fundingAprPct.toFixed(1)}%` });
+    rows.push({ label: 'Mark/oracle deviation', value: `${p.basisBps >= 0 ? '+' : ''}${p.basisBps.toFixed(1)} bps` });
+    rows.push({ label: 'Liquidity proxy (OI)', value: `$${Math.round(liquidity).toLocaleString('en-US')}` });
+    rows.push({ label: '24h volume', value: `$${Math.round(volume).toLocaleString('en-US')}` });
+    if (p.fundingAprPct > FUNDING_BASELINE_APR + 30) {
+      warnings.push('Crowded long: funding well above baseline, longs pay to hold.');
+    }
+    if (p.fundingAprPct < FUNDING_BASELINE_APR - 30) {
+      warnings.push('Crowded short: funding well below baseline, shorts pay / squeeze risk.');
+    }
+    if (Math.abs(p.basisBps) >= 25) {
+      warnings.push('Mark price dislocated from oracle by ≥25 bps.');
+    }
+    if (p.isAfterHours) warnings.push('After-hours market: thinner books, wider gaps possible.');
+  } else if (item.prediction) {
+    const pred = item.prediction;
+    const hm = pred.headlineMarket;
+    rows.push({ label: 'Yes probability', value: `${hm.yesProbPct.toFixed(1)}%` });
+    rows.push({ label: 'Spread', value: `${hm.spreadPp.toFixed(1)}¢` });
+    rows.push({ label: 'Liquidity proxy (total vol)', value: `$${Math.round(liquidity).toLocaleString('en-US')}` });
+    rows.push({ label: '24h volume', value: `$${Math.round(volume).toLocaleString('en-US')}` });
+    if (hm.spreadPp >= 5) warnings.push('Wide spread: entry/exit slippage can erase edge.');
+    if (hm.yesProbPct >= 95 || hm.yesProbPct <= 5) {
+      warnings.push('Tail probability: small payout, binary expiry risk.');
+    }
+  }
+
+  if (liquidity > 0 && liquidity < 25_000) {
+    warnings.push('Thin liquidity proxy (<$25k): size carefully, expect slippage.');
+  }
+  if (volume > 0 && volume < 10_000) {
+    warnings.push('Thin 24h volume (<$10k): quotes may be stale between trades.');
+  }
+  if (item.isStale) warnings.push('Stale snapshot: figures may not reflect the live market.');
+  if (warnings.length === 0) warnings.push('No crowded/thin warnings triggered by current thresholds.');
+
+  return { rows, warnings };
+}

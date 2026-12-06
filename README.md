@@ -90,6 +90,12 @@ Overlapping assets (`BTC`, `ETH`, `SOL`, `XRP`, `DOGE`, `HYPE`, `NVDA`, `GOLD`) 
 - **Position risk calculator:** capital, leverage, entry, direction, risk % → notional, size, stop, risk USD/%, simplified isolated-margin liquidation estimate (0.5% maintenance; ignores fees/funding/tiers; educational only).
 - **Local threshold alerts:** strength / |funding APR| / extreme Yes probability, evaluated in-browser, settings in `localStorage`, no server.
 - **CSV export** of the currently filtered feed. **Keyboard:** `/` focuses search, `1`/`2`/`3` switch Feed/Pairs/Methodology.
+- **Session trend sparklines:** mark price / Yes probability (and funding APR / spread in the inspector) sampled while the page stays open, throttled and capped — explicitly labeled session trend, not long history.
+- **Prediction expiry calendar:** soonest Jupiter close times from the verified `metadata.closeTime` (ISO) / sub-market `closeTime` (epoch seconds) fields; past or unknown close times are excluded, never estimated.
+- **Watchlist summary:** saved count, average strength, strongest saved market, average session move.
+- **Copy link:** copies the current view/filter/detail URL state for sharing.
+- **Compact density mode** for monitoring many markets, plus **minimum liquidity-proxy** (perp open interest / prediction total volume) and **minimum 24h volume** filters — all reflected in the URL.
+- **Selected-market risk panel:** funding, mark/oracle deviation, liquidity proxy, volume, and crowded/thin/stale warnings for the inspected market.
 
 ## Limitations & Disclosures
 

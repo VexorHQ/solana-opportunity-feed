@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appendSessionPoint,
   buildFeedCsv,
   buildPhoenixHeatmap,
+  buildPredictionCalendar,
+  buildSelectedRiskSummary,
   calculatePositionRisk,
   evaluateAlerts,
+  formatCountdown,
   normalizeDexSpot,
+  passesLiquidityVolume,
+  sessionChangePct,
+  sparklinePoints,
+  summarizeWatchlist,
 } from '../traderTools';
 import { OpportunityItem } from '../../types';
 
@@ -97,5 +105,113 @@ describe('normalizeDexSpot', () => {
     expect(spot?.liquidityUsd).toBe(5000);
     expect(normalizeDexSpot([], 'SOL')).toBeNull();
     expect(normalizeDexSpot(null, 'SOL')).toBeNull();
+  });
+});
+
+
+function predictionItem(eventId: string, closeTimeIso: string | null, yesProbPct = 60, volume24hUsd = 5000, totalVolumeUsd = 50000, strength = 50): OpportunityItem {
+  return {
+    id: `jupiter:${eventId}`,
+    source: 'jupiter',
+    marketType: 'prediction',
+    assetTag: 'BTC',
+    title: `Event ${eventId}`,
+    subtitle: '',
+    deepLink: `https://jup.ag/prediction/${eventId}`,
+    capturedAt: 0,
+    isStale: false,
+    score: {
+      direction: 'Yes Favored', directionPolarity: 'positive', strength,
+      strengthTier: 'Watch', riskScore: 10, risk: 'Low', reasons: ['test'],
+      strengthComponents: [], riskComponents: [],
+    },
+    prediction: {
+      eventId, slug: eventId, title: `Event ${eventId}`, category: 'crypto', subcategory: 'BTC',
+      imageUrl: null, provider: 'polymarket', volume24hUsd, totalVolumeUsd,
+      freshFlowPct: 10, closeTimeIso,
+      headlineMarket: {
+        marketId: `${eventId}-m`, title: 'Outcome', status: 'open', provider: 'polymarket',
+        buyYesUsd: yesProbPct / 100, sellYesUsd: yesProbPct / 100 - 0.01,
+        buyNoUsd: 0.4, sellNoUsd: 0.39, yesProbPct, spreadPp: 1,
+        volumeUsd: totalVolumeUsd, closeTimeSec: null, rulesPrimary: '',
+      },
+      subMarkets: [], sessionProbDeltaPp: 2,
+    },
+  };
+}
+
+describe('session trend sparklines', () => {
+  it('throttles, caps, and computes session change', () => {
+    let series = appendSessionPoint(undefined, { t: 0, primary: 100, secondary: 10 });
+    const same = appendSessionPoint(series, { t: 1000, primary: 101, secondary: 10 });
+    expect(same).toBe(series);
+    series = appendSessionPoint(series, { t: 6000, primary: 110, secondary: 12 });
+    expect(series).toHaveLength(2);
+    expect(sessionChangePct(series)).toBeCloseTo(10);
+    for (let i = 0; i < 100; i++) {
+      series = appendSessionPoint(series, { t: 12000 + i * 6000, primary: 110 + i, secondary: 12 }, 60);
+    }
+    expect(series).toHaveLength(60);
+    expect(sessionChangePct(undefined)).toBeNull();
+  });
+  it('scales sparkline points into the box', () => {
+    expect(sparklinePoints([])).toBe('');
+    expect(sparklinePoints([5])).toContain(',');
+    const pts = sparklinePoints([0, 10], 72, 22).split(' ');
+    expect(pts).toHaveLength(2);
+    expect(pts[0].endsWith(',20.0')).toBe(true);
+    expect(pts[1].endsWith(',2.0')).toBe(true);
+  });
+});
+
+describe('liquidity/volume filters', () => {
+  it('uses perp OI and prediction total volume as liquidity proxy', () => {
+    expect(passesLiquidityVolume(perpItem('SOL', 11, 5000, 0), 10000, 0)).toBe(false);
+    expect(passesLiquidityVolume(perpItem('SOL', 11, 50000, 0), 10000, 0)).toBe(true);
+    expect(passesLiquidityVolume(predictionItem('A', null, 60, 500, 50000), 10000, 1000)).toBe(false);
+    expect(passesLiquidityVolume(predictionItem('A', null, 60, 5000, 50000), 10000, 1000)).toBe(true);
+  });
+});
+
+describe('prediction expiry calendar', () => {
+  it('sorts soonest close first and excludes past/unknown', () => {
+    const now = Date.parse('2026-12-06T00:00:00Z');
+    const items = [
+      predictionItem('LATE', '2027-01-01T05:00:00Z'),
+      predictionItem('SOON', '2026-12-07T05:00:00Z'),
+      predictionItem('PAST', '2026-12-01T05:00:00Z'),
+      predictionItem('UNKNOWN', null),
+      perpItem('SOL', 11, 1000, 0),
+    ];
+    const cal = buildPredictionCalendar(items, now);
+    expect(cal.map((c) => c.item.prediction!.eventId)).toEqual(['SOON', 'LATE']);
+    expect(cal[0].countdownLabel).toBe('29h 0m left');
+    expect(formatCountdown(30 * 60000)).toBe('30m left');
+    expect(formatCountdown(0)).toBe('closing now');
+  });
+});
+
+describe('watchlist summary', () => {
+  it('counts present/missing and averages strength', () => {
+    const items = [perpItem('SOL', 11, 1000, 0, 80), predictionItem('A', null, 60, 5000, 50000, 40)];
+    const summary = summarizeWatchlist(items, new Set(['phoenix:SOL', 'jupiter:A', 'phoenix:GONE']));
+    expect(summary.savedCount).toBe(3);
+    expect(summary.presentCount).toBe(2);
+    expect(summary.missingCount).toBe(1);
+    expect(summary.avgStrength).toBe(60);
+    expect(summary.strongest?.id).toBe('phoenix:SOL');
+    expect(summarizeWatchlist(items, new Set()).avgStrength).toBeNull();
+  });
+});
+
+describe('selected risk summary', () => {
+  it('warns on crowded funding, dislocation, and thin liquidity', () => {
+    const crowded = buildSelectedRiskSummary(perpItem('SOL', 90, 5000, 40));
+    expect(crowded.warnings.join(' ')).toContain('Crowded long');
+    expect(crowded.warnings.join(' ')).toContain('dislocated');
+    expect(crowded.warnings.join(' ')).toContain('Thin liquidity');
+    const calm = buildSelectedRiskSummary(perpItem('ETH', 11, 500000, 1));
+    expect(calm.warnings).toHaveLength(1);
+    expect(calm.rows.length).toBeGreaterThan(0);
   });
 });

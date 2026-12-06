@@ -1,5 +1,6 @@
 import { ActiveView } from '../components/TopBar';
-import { RiskFilter, SortField, StrengthFilter, VenueFilter } from '../components/FeedTable';
+import { DensityMode, RiskFilter, SortField, StrengthFilter, VenueFilter } from '../components/FeedTable';
+import { MIN_LIQUIDITY_OPTIONS, MIN_VOLUME_OPTIONS } from './traderTools';
 
 export interface AppUrlState {
   view: ActiveView;
@@ -10,6 +11,9 @@ export interface AppUrlState {
   risk: RiskFilter;
   sort: SortField;
   savedOnly: boolean;
+  density: DensityMode;
+  minLiquidityUsd: number;
+  minVolumeUsd: number;
 }
 
 export const DEFAULT_URL_STATE: AppUrlState = {
@@ -21,13 +25,16 @@ export const DEFAULT_URL_STATE: AppUrlState = {
   risk: 'all',
   sort: 'strength',
   savedOnly: false,
+  density: 'comfortable',
+  minLiquidityUsd: 0,
+  minVolumeUsd: 0,
 };
 
 const VALID_VENUES = new Set<VenueFilter>(['all', 'perp', 'prediction', 'paired']);
 const VALID_STRENGTHS = new Set<StrengthFilter>(['all', 'strong', 'moderate']);
 const VALID_RISKS = new Set<RiskFilter>(['all', 'Low', 'Medium', 'High']);
 const VALID_SORTS = new Set<SortField>(['strength', 'volume', 'risk', 'recent']);
-const STATE_PARAMS = ['view', 'venue', 'market', 'q', 'strength', 'risk', 'sort', 'saved'];
+const STATE_PARAMS = ['view', 'venue', 'market', 'q', 'strength', 'risk', 'sort', 'saved', 'density', 'minLiq', 'minVol'];
 
 function parseViewParam(raw: string | null): ActiveView {
   if (raw === 'sentiment' || raw === 'pairs') return 'pairs';
@@ -49,6 +56,11 @@ function parseRiskParam(raw: string | null): RiskFilter {
 
 function parseSortParam(raw: string | null): SortField {
   return raw && VALID_SORTS.has(raw as SortField) ? (raw as SortField) : 'strength';
+}
+
+function parseThresholdParam(raw: string | null, allowed: readonly number[]): number {
+  const value = raw === null ? NaN : Number(raw);
+  return allowed.includes(value) ? value : 0;
 }
 
 function serializeViewParam(view: ActiveView): string | null {
@@ -86,6 +98,9 @@ export function parseUrlState(search: string, hash = ''): AppUrlState {
     risk: parseRiskParam(params.get('risk')),
     sort: parseSortParam(params.get('sort')),
     savedOnly: saved === '1' || saved === 'true',
+    density: params.get('density') === 'compact' ? 'compact' : 'comfortable',
+    minLiquidityUsd: parseThresholdParam(params.get('minLiq'), MIN_LIQUIDITY_OPTIONS),
+    minVolumeUsd: parseThresholdParam(params.get('minVol'), MIN_VOLUME_OPTIONS),
   };
 }
 
@@ -111,6 +126,9 @@ export function buildUrlFromState(currentHref: string, state: AppUrlState): stri
   setOrDelete('risk', state.risk !== 'all' ? state.risk : null);
   setOrDelete('sort', state.sort !== 'strength' ? state.sort : null);
   setOrDelete('saved', state.savedOnly ? '1' : null);
+  setOrDelete('density', state.density === 'compact' ? 'compact' : null);
+  setOrDelete('minLiq', state.minLiquidityUsd > 0 ? String(state.minLiquidityUsd) : null);
+  setOrDelete('minVol', state.minVolumeUsd > 0 ? String(state.minVolumeUsd) : null);
 
   const qs = params.toString();
   url.search = qs ? `?${qs}` : '';

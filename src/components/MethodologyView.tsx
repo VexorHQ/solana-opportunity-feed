@@ -91,6 +91,10 @@ export function MethodologyView() {
             <li><strong>Funding &amp; OI heatmap:</strong> Phoenix funding extremes vs the +10.95% APR baseline, largest open interest, largest mark/oracle deviation.</li>
             <li><strong>Risk calculator:</strong> simplified isolated-margin estimate (0.5% maintenance); ignores fees, funding, and leverage tiers. Educational only.</li>
             <li><strong>Local alerts &amp; CSV:</strong> threshold alerts run in-browser (settings in localStorage, no server); filtered feed exports to CSV. Keyboard: / focuses search, 1/2/3 switch views.</li>
+            <li><strong>Session trend sparklines:</strong> mark price / Yes probability sampled while the page stays open (throttled, capped). Session trend only — not long history or candles.</li>
+            <li><strong>Expiry calendar &amp; watchlist:</strong> soonest Jupiter close times from the events API close-time fields; watchlist summary shows saved count, average strength, strongest market, and average session move.</li>
+            <li><strong>Density, filters &amp; sharing:</strong> compact table mode, minimum liquidity-proxy (perp open interest / prediction total volume — a proxy, not orderbook depth) and minimum 24h volume filters, copy-link for the current view/filter/detail state.</li>
+            <li><strong>Selected-market risk panel:</strong> funding, mark/oracle deviation, liquidity proxy, volume, and crowded/thin/stale warnings for the inspected market.</li>
           </ul>
         </section>
       </div>

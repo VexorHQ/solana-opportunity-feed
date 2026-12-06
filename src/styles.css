@@ -1235,3 +1235,15 @@ select {
   .tool-field input { min-height: 44px; }
   .heatmap-row { min-height: 44px; align-items: center; }
 }
+
+/* Session trend sparklines, compact density, risk summary, market extras */
+.session-spark { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.session-spark svg { display: block; }
+.feed-panel.compact .feed-table th, .feed-panel.compact .feed-table td { padding-top: 4px; padding-bottom: 4px; font-size: 12px; }
+.feed-panel.compact .strength-track { display: none; }
+.feed-panel.compact .mobile-feed-card { padding: 8px 10px; gap: 6px; }
+.risk-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 6px 12px; font-size: 12px; color: var(--text-secondary); }
+.risk-summary-grid strong { color: var(--text-primary); }
+.session-trend-grid { display: grid; gap: 8px; }
+.session-trend-svg { width: 100%; max-width: 320px; height: auto; display: block; }
+.market-extras { margin-top: 0; }

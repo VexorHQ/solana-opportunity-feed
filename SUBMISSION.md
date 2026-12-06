@@ -69,6 +69,11 @@ app. The feed finds and explains the opportunity; the venue executes it.
   liquidation estimate with disclaimer).
 - Local threshold alerts (strength/funding/probability, in-browser only),
   filtered-feed CSV export, and keyboard shortcuts.
+- Session trend sparklines (page-open samples only, labeled as such),
+  prediction expiry calendar from verified Jupiter close-time fields,
+  watchlist summary, copy-link sharing of view/filter/detail state,
+  compact density mode, minimum liquidity-proxy/volume filters, and a
+  selected-market risk panel with crowded/thin warnings.
 
 ## How it works
 Static React/Vite app, no backend. Phoenix markets stream over WebSocket;

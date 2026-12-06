@@ -15,6 +15,7 @@ import {
 } from '../lib/format';
 import { fetchJupiterOrderbook } from '../lib/jupiterApi';
 import { fetchPhoenixOrderbook } from '../lib/phoenixApi';
+import { buildSelectedRiskSummary, SessionHistory, sparklinePoints } from '../lib/traderTools';
 import { directionBadgeClass, riskBadgeClass, strengthColor } from './FeedTable';
 
 interface MarketDetailPanelProps {
@@ -24,6 +25,7 @@ interface MarketDetailPanelProps {
   onClose: () => void;
   isSaved: boolean;
   onToggleWatchlist: (id: string) => void;
+  sessionHistory: SessionHistory;
   nowMs: number;
 }
 
@@ -77,6 +79,7 @@ export function MarketDetailPanel({
   onClose,
   isSaved,
   onToggleWatchlist,
+  sessionHistory,
   nowMs,
 }: MarketDetailPanelProps) {
   const [phoenixOb, setPhoenixOb] = useState<PhoenixOrderbookSnapshot | null>(null);
@@ -166,6 +169,60 @@ export function MarketDetailPanel({
         Open {item.source === 'phoenix' ? 'on Phoenix Perps' : 'on Jupiter Prediction'}
         <ExternalLink size={14} />
       </a>
+
+      {/* Selected-market risk summary */}
+      {(() => {
+        const risk = buildSelectedRiskSummary(item);
+        const series = sessionHistory[item.id] ?? [];
+        const primaryPoints = sparklinePoints(series.map((pt) => pt.primary), 260, 44);
+        const secondaryPoints = sparklinePoints(series.map((pt) => pt.secondary), 260, 44);
+        return (
+          <div className="breakdown-card">
+            <div style={{ fontWeight: 600, fontSize: 12 }}>Risk summary</div>
+            <div className="risk-summary-grid mono">
+              {risk.rows.map((row) => (
+                <span key={row.label}>
+                  {row.label} <strong>{row.value}</strong>
+                </span>
+              ))}
+              <span>
+                Risk score <strong>{item.score.riskScore} ({item.score.risk})</strong>
+              </span>
+            </div>
+            <ul style={{ margin: 0, paddingLeft: 16, color: 'var(--text-secondary)', fontSize: 12 }}>
+              {risk.warnings.map((w, idx) => (
+                <li key={idx} style={{ marginBottom: 3 }}>{w}</li>
+              ))}
+            </ul>
+            <div style={{ fontWeight: 600, fontSize: 12, marginTop: 6 }}>
+              Session trend{' '}
+              <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
+                (since page open, {series.length} samples — not long history)
+              </span>
+            </div>
+            {series.length >= 2 ? (
+              <div className="session-trend-grid">
+                <div>
+                  <div className="metric-label">{item.perp ? 'Mark price' : 'Yes probability %'}</div>
+                  <svg width="260" height="44" viewBox="0 0 260 44" className="session-trend-svg" aria-hidden="true">
+                    <polyline points={primaryPoints} fill="none" stroke="#38bdf8" strokeWidth="1.8" />
+                  </svg>
+                </div>
+                <div>
+                  <div className="metric-label">{item.perp ? 'Funding APR %' : 'Spread ¢'}</div>
+                  <svg width="260" height="44" viewBox="0 0 260 44" className="session-trend-svg" aria-hidden="true">
+                    <polyline points={secondaryPoints} fill="none" stroke="#f59e0b" strokeWidth="1.8" />
+                  </svg>
+                </div>
+              </div>
+            ) : (
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                Collecting session samples while this page stays open…
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Deterministic Reasons */}
       <div className="breakdown-card">

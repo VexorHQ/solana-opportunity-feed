@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CrossVenueStrip } from './components/CrossVenueStrip';
 import {
+  DensityMode,
   FeedTable,
   RiskFilter,
   SortField,
@@ -8,6 +9,7 @@ import {
   VenueFilter,
 } from './components/FeedTable';
 import { MarketDetailPanel } from './components/MarketDetailPanel';
+import { MarketExtras } from './components/MarketExtras';
 import { MethodologyView } from './components/MethodologyView';
 import { SentimentPairsView } from './components/SentimentPairsView';
 import { SourceBanner } from './components/SourceBanner';
@@ -16,6 +18,12 @@ import { useSpotContext } from './hooks/useSpotContext';
 import { ActiveView, TopBar } from './components/TopBar';
 import { useOpportunityFeed } from './hooks/useOpportunityFeed';
 import { matchesSearchQuery } from './lib/search';
+import {
+  appendSessionPoint,
+  passesLiquidityVolume,
+  SessionHistory,
+  sessionPointFor,
+} from './lib/traderTools';
 import { AppUrlState, buildUrlFromState, DEFAULT_URL_STATE, parseUrlState } from './lib/urlState';
 import { OpportunityItem } from './types';
 
@@ -57,6 +65,31 @@ export function App() {
   const [watchlistOnly, setWatchlistOnly] = useState(initialUrlState.savedOnly);
   const [searchQuery, setSearchQuery] = useState(initialUrlState.query);
   const [sortField, setSortField] = useState<SortField>(initialUrlState.sort);
+  const [density, setDensity] = useState<DensityMode>(initialUrlState.density);
+  const [minLiquidityUsd, setMinLiquidityUsd] = useState(initialUrlState.minLiquidityUsd);
+  const [minVolumeUsd, setMinVolumeUsd] = useState(initialUrlState.minVolumeUsd);
+  const [sessionHistory, setSessionHistory] = useState<SessionHistory>({});
+
+  // Record page-open session samples (throttled/capped in appendSessionPoint).
+  // This is session trend only, never presented as long history.
+  useEffect(() => {
+    if (items.length === 0) return;
+    const now = Date.now();
+    setSessionHistory((prev) => {
+      let changed = false;
+      const next: SessionHistory = { ...prev };
+      for (const item of items) {
+        const point = sessionPointFor(item, now);
+        if (!point) continue;
+        const updated = appendSessionPoint(prev[item.id], point);
+        if (updated !== prev[item.id]) {
+          next[item.id] = updated;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [items]);
 
   // Full current UI state, for building deep links that preserve every filter.
   const urlState = useCallback(
@@ -69,9 +102,12 @@ export function App() {
       risk: riskFilter,
       sort: sortField,
       savedOnly: watchlistOnly,
+      density,
+      minLiquidityUsd,
+      minVolumeUsd,
       ...overrides,
     }),
-    [activeView, venueFilter, selectedId, searchQuery, strengthFilter, riskFilter, sortField, watchlistOnly],
+    [activeView, venueFilter, selectedId, searchQuery, strengthFilter, riskFilter, sortField, watchlistOnly, density, minLiquidityUsd, minVolumeUsd],
   );
 
   const syncUrl = useCallback((next: AppUrlState, mode: 'push' | 'replace' = 'push') => {
@@ -100,6 +136,9 @@ export function App() {
       setRiskFilter(next.risk);
       setSortField(next.sort);
       setWatchlistOnly(next.savedOnly);
+      setDensity(next.density);
+      setMinLiquidityUsd(next.minLiquidityUsd);
+      setMinVolumeUsd(next.minVolumeUsd);
     };
 
     window.addEventListener('popstate', onPopState);
@@ -120,6 +159,7 @@ export function App() {
       if (riskFilter !== 'all' && item.score.risk !== riskFilter) return false;
       if (watchlistOnly && !watchlist.has(item.id)) return false;
 
+      if (!passesLiquidityVolume(item, minLiquidityUsd, minVolumeUsd)) return false;
       if (!matchesSearchQuery(item, searchQuery)) return false;
 
       return true;
@@ -149,6 +189,8 @@ export function App() {
     searchQuery,
     sortField,
     watchlist,
+    minLiquidityUsd,
+    minVolumeUsd,
   ]);
 
   // Auto-select top signal on wide desktop screens once initial live data arrives
@@ -273,6 +315,32 @@ export function App() {
     syncUrl(urlState({ sort: nextSort }), 'push');
   };
 
+  const handleToggleDensity = () => {
+    const next: DensityMode = density === 'compact' ? 'comfortable' : 'compact';
+    setDensity(next);
+    syncUrl(urlState({ density: next }), 'replace');
+  };
+
+  const handleChangeMinLiquidity = (next: number) => {
+    setMinLiquidityUsd(next);
+    syncUrl(urlState({ minLiquidityUsd: next }), 'push');
+  };
+
+  const handleChangeMinVolume = (next: number) => {
+    setMinVolumeUsd(next);
+    syncUrl(urlState({ minVolumeUsd: next }), 'push');
+  };
+
+  const handleCopyLink = useCallback(async (): Promise<boolean> => {
+    if (typeof window === 'undefined') return false;
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
   const handleResetFilters = () => {
     setVenueFilter('all');
     setStrengthFilter('all');
@@ -280,6 +348,8 @@ export function App() {
     setWatchlistOnly(false);
     setSearchQuery('');
     setSortField('strength');
+    setMinLiquidityUsd(0);
+    setMinVolumeUsd(0);
     syncUrl(
       urlState({
         venue: 'all',
@@ -288,6 +358,8 @@ export function App() {
         risk: 'all',
         sort: 'strength',
         savedOnly: false,
+        minLiquidityUsd: 0,
+        minVolumeUsd: 0,
       }),
       'push',
     );
@@ -327,6 +399,12 @@ export function App() {
       if (searchQuery.trim() && !matchesSearchQuery(item, searchQuery)) {
         overrides.query = '';
         setSearchQuery('');
+      }
+      if (!passesLiquidityVolume(item, minLiquidityUsd, minVolumeUsd)) {
+        overrides.minLiquidityUsd = 0;
+        overrides.minVolumeUsd = 0;
+        setMinLiquidityUsd(0);
+        setMinVolumeUsd(0);
       }
     }
 
@@ -385,6 +463,13 @@ export function App() {
               onOpenPairsTab={() => handleChangeView('pairs')}
             />
 
+            <MarketExtras
+              items={items}
+              watchlist={watchlist}
+              onSelectItem={handleSelectItem}
+              nowMs={nowMs}
+            />
+
             <TraderTools
               items={items}
               filteredItems={filteredItems}
@@ -413,6 +498,14 @@ export function App() {
                 onChangeSearchQuery={handleChangeSearchQuery}
                 sortField={sortField}
                 onChangeSortField={handleChangeSortField}
+                density={density}
+                onToggleDensity={handleToggleDensity}
+                minLiquidityUsd={minLiquidityUsd}
+                onChangeMinLiquidity={handleChangeMinLiquidity}
+                minVolumeUsd={minVolumeUsd}
+                onChangeMinVolume={handleChangeMinVolume}
+                onCopyLink={handleCopyLink}
+                sessionHistory={sessionHistory}
                 isLoading={!allSourcesReady}
                 onResetFilters={handleResetFilters}
                 nowMs={nowMs}
@@ -428,6 +521,7 @@ export function App() {
                       onClose={handleCloseInspector}
                       isSaved={watchlist.has(selectedItem.id)}
                       onToggleWatchlist={toggleWatchlist}
+                      sessionHistory={sessionHistory}
                       nowMs={nowMs}
                     />
                   </div>
@@ -451,6 +545,7 @@ export function App() {
                     onClose={handleCloseInspector}
                     isSaved={watchlist.has(selectedItem.id)}
                     onToggleWatchlist={toggleWatchlist}
+                    sessionHistory={sessionHistory}
                     nowMs={nowMs}
                   />
                 </div>
