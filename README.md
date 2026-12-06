@@ -1,6 +1,6 @@
 # Solana Opportunity Feed — Phoenix Perps × Jupiter Prediction
 
-A responsive, static web terminal that aggregates live Solana market data from **Phoenix Perpetuals**, **Jupiter Prediction Markets**, **DexScreener** spot pairs, **Velocity** perps, and **Raydium / Meteora** pools. The scored main feed compares Phoenix derivatives positioning against Jupiter prediction odds using **auditable deterministic formulas**; the other sources are context panels with their own search/filter and honest live/stale/unavailable status.
+A responsive, static web terminal that aggregates live Solana market data from **Phoenix Perpetuals**, **Jupiter Prediction Markets**, **DexScreener** spot pairs, **Velocity** perps, and **Raydium / Meteora** pools. The scored main feed compares Phoenix derivatives positioning against Jupiter prediction odds using **auditable deterministic formulas**; the other sources form a unified additional-market list (shared search, source filter, watchlist, CSV export, detail view, volume/liquidity alerts) with honest live/stale/unavailable status — deliberately unscored, since their units and mechanics differ.
 
 Built strictly as a read-only analytics desk: no wallet connection, no transaction signatures, no private keys or seed phrases, and no in-app trade execution.
 
@@ -112,7 +112,10 @@ Overlapping assets (`BTC`, `ETH`, `SOL`, `XRP`, `DOGE`, `HYPE`, `NVDA`, `GOLD`) 
 - **Compact density mode** for monitoring many markets, plus **minimum liquidity-proxy** (perp open interest / prediction total volume) and **minimum 24h volume** filters — all reflected in the URL.
 - **Selected-market risk panel:** funding, mark/oracle deviation, liquidity proxy, volume, and crowded/thin/stale warnings for the inspected market.
 - **Inspector depth:** orderbook refreshes every 10 seconds with fetched-age, cumulative depth, and a simple snapshot walk/slippage estimate for a chosen USD notional (Jupiter shows displayed bid depth only, not an executable quote). All Jupiter sub-markets are listed, resolution rules expand in full, and expiry shows local time plus UTC.
-- **Panel source search:** Velocity/Raydium/Meteora panels have their own search filter. They are not merged into the scored feed, watchlist, alerts, or CSV yet — that boundary is stated in the UI.
+- **Unified additional markets:** Velocity/Raydium/Meteora/DexScreener items share the main search query and liquidity/volume thresholds, with source chips, saved-only filter, the same watchlist, CSV export (marked unscored), a simple detail view, and local volume/liquidity alerts. They are not merged into the scored feed and carry no strength/risk score — that boundary is stated in the UI. Velocity OI notional shown for filtering is a derived approximation (mean long/short base OI × mark), labeled as such.
+- **Local forward score journal:** top-20 main-feed markets snapshot at most every 5 minutes, capped at 600 entries in validated `localStorage`, with a descriptive summary (batches, unique markets, first→latest strength/price-or-odds move). Explicitly not a backtest, win rate, or accuracy proof.
+- **First-visit onboarding:** short dismissible explainer (score limits, unscored additional sources, read-only), remembered locally.
+- **CI:** GitHub Actions runs `npm ci`, `npm test`, and `npm run build` on push/PR. Light component tests use server rendering, no extra test dependencies.
 - **Accessibility & resilience:** keyboard-operable feed rows/cards (Enter/Space), visible focus, skip link, reduced-motion support, and panel-level error boundaries.
 
 ## Limitations & Disclosures
@@ -121,4 +124,4 @@ Overlapping assets (`BTC`, `ETH`, `SOL`, `XRP`, `DOGE`, `HYPE`, `NVDA`, `GOLD`) 
 - **Session-Scoped Probability Delta:** Jupiter's public `/prediction/v1/events` endpoint returns live quotes and 24h volume without historical probability candles; therefore, `Session Odds Δ` starts at `0.0 pp` on initial browser load and updates as local snapshots accumulate.
 - **Browser Local Storage:** Watchlists, baselines, caches, and alert settings are stored locally (`localStorage`, runtime-validated on read) with no server persistence.
 - **Velocity CORS:** its Data API sends no CORS header, so the Velocity panel may be unavailable in-browser even though the API itself is live.
-- **No accuracy claim:** scores are deterministic triage heuristics. There is no long history, backtest, or forward-test journal in this version, so signal accuracy is unproven.
+- **No accuracy claim:** scores are deterministic triage heuristics. There is no long history or backtest; the local forward journal is only a descriptive foundation, so signal accuracy remains unproven.

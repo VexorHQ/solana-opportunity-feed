@@ -18,6 +18,9 @@ import { ExtraMarkets } from './components/ExtraMarkets';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SourceOverview } from './components/SourceOverview';
 import { useMarketAlerts } from './hooks/useMarketAlerts';
+import { useScoreJournal } from './hooks/useScoreJournal';
+import { OnboardingBanner } from './components/OnboardingBanner';
+import { ScoreJournal } from './components/ScoreJournal';
 import { useExtraMarkets } from './hooks/useExtraMarkets';
 import { useSpotContext } from './hooks/useSpotContext';
 import { ActiveView, TopBar } from './components/TopBar';
@@ -61,6 +64,13 @@ export function App() {
   const spotContext = useSpotContext();
   const extraMarkets = useExtraMarkets();
   const marketAlerts = useMarketAlerts(items);
+  const scoreJournal = useScoreJournal(items, allSourcesReady);
+  // Watchlist summary strength/session stats cover scored main markets only;
+  // additional-source saves live in the unified panel below.
+  const mainWatchlist = useMemo(
+    () => new Set([...watchlist].filter((id) => id.startsWith('phoenix:') || id.startsWith('jupiter:'))),
+    [watchlist],
+  );
 
   const initialUrlState = useMemo<AppUrlState>(
     () =>
@@ -549,6 +559,7 @@ export function App() {
           extra={extraMarkets}
           nowMs={nowMs}
         />
+        <OnboardingBanner />
 
         {activeView === 'feed' && (
           <>
@@ -564,7 +575,7 @@ export function App() {
             <ErrorBoundary label="Expiry calendar and watchlist">
             <MarketExtras
               items={items}
-              watchlist={watchlist}
+              watchlist={mainWatchlist}
               onSelectItem={handleSelectItem}
               nowMs={nowMs}
               isLoading={!allSourcesReady}
@@ -585,7 +596,21 @@ export function App() {
             </ErrorBoundary>
 
             <ErrorBoundary label="More Solana markets">
-              <ExtraMarkets items={items} extra={extraMarkets} nowMs={nowMs} />
+              <ExtraMarkets
+                items={items}
+                extra={extraMarkets}
+                spot={spotContext}
+                nowMs={nowMs}
+                searchQuery={searchQuery}
+                watchlist={watchlist}
+                onToggleWatchlist={toggleWatchlist}
+                minLiquidityUsd={minLiquidityUsd}
+                minVolumeUsd={minVolumeUsd}
+              />
+            </ErrorBoundary>
+
+            <ErrorBoundary label="Score journal">
+              <ScoreJournal summary={scoreJournal.summary} nowMs={nowMs} onClear={scoreJournal.clearJournal} />
             </ErrorBoundary>
 
             <div className={`workspace-grid ${selectedItem ? 'with-inspector' : ''}`}>

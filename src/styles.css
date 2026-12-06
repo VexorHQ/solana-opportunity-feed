@@ -1377,3 +1377,15 @@ summary:focus-visible,
   }
   .spin { animation: none; }
 }
+
+/* Onboarding, unified additional markets, score journal */
+.onboarding-banner { margin: 14px 0; }
+.additional-status-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.filter-chip-row { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 4px; scrollbar-width: thin; }
+.additional-row { cursor: default; align-items: center; }
+.additional-detail { margin-top: 14px; border-top: 1px solid var(--border-subtle); padding-top: 12px; }
+.additional-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.tool-field select { background: var(--bg-canvas); border: 1px solid var(--border-subtle); color: var(--text-primary); border-radius: 5px; padding: 7px 9px; font-size: 13px; min-height: 36px; }
+@media (max-width: 960px), (pointer: coarse) {
+  .tool-field select { min-height: 44px; }
+}

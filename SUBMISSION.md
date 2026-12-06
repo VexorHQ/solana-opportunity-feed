@@ -80,7 +80,14 @@ app. The feed finds and explains the opportunity; the venue executes it.
   opt-in with dedupe/cooldown), filtered-feed CSV export, keyboard-operable
   rows/cards, skip link, reduced-motion support, and panel error boundaries.
 - One source-status overview for Phoenix, Jupiter, DexScreener, Velocity,
-  Raydium, and Meteora, plus search/filter inside the extra-market panels.
+  Raydium, and Meteora, plus a unified additional-market list sharing the
+  main search and liquidity/volume filters, with source chips, the same
+  watchlist, unscored CSV export, detail view, and local volume/liquidity
+  alerts. Additional items carry no main score, by design.
+- Local forward score journal (top-20 snapshots, throttled and capped,
+  validated localStorage) with a descriptive summary — explicitly not a
+  backtest or accuracy claim — plus dismissible first-visit onboarding and
+  GitHub Actions CI (test + build).
 - Session trend sparklines (page-open samples only, labeled as such),
   prediction expiry calendar from verified Jupiter close-time fields,
   watchlist summary, copy-link sharing of view/filter/detail state,
@@ -97,7 +104,8 @@ with source freshness. Watchlist and snapshot cache live in localStorage.
 - Scores are heuristics for triage, not trading signals or financial advice.
 - Phoenix and Jupiter contracts on overlapping assets are not equivalent;
   sentiment gaps are context, not arbitrage.
-- No long history or backtest in this version.
+- No long history or backtest in this version; the local forward journal is
+  descriptive only and does not prove signal accuracy.
 - Public API availability and rate limits can degrade freshness; the UI
   labels stale data instead of hiding it.
 

@@ -1,6 +1,8 @@
 import { MarketAlert, MarketAlertMetric } from './marketDetails';
 import { SpotContext } from './traderTools';
 import { MarketSnapshotRecord, OpportunityItem } from '../types';
+import { AdditionalMarketAlert } from './additionalMarkets';
+import { ScoreJournalEntry, SCORE_JOURNAL_MAX_ENTRIES } from './scoreJournal';
 
 /** Runtime validation for anything read back from localStorage. */
 
@@ -159,4 +161,49 @@ export function validateExtraCache(value: unknown): ExtraCacheShape {
     if (items.length > 0) out[key] = { items, at: raw.at };
   }
   return out;
+}
+
+export function validateAdditionalAlerts(value: unknown): AdditionalMarketAlert[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const out: AdditionalMarketAlert[] = [];
+  for (const raw of value) {
+    if (!isRecord(raw)) continue;
+    if (
+      !nonEmptyString(raw.id) || seen.has(raw.id) ||
+      !nonEmptyString(raw.itemId) || !nonEmptyString(raw.title) ||
+      (raw.metric !== 'volume24h' && raw.metric !== 'liquidity') ||
+      !finite(raw.thresholdUsd) || raw.thresholdUsd <= 0 ||
+      !finite(raw.createdAt) || raw.createdAt <= 0
+    ) continue;
+    seen.add(raw.id);
+    out.push({
+      id: raw.id, itemId: raw.itemId, title: raw.title,
+      metric: raw.metric, thresholdUsd: raw.thresholdUsd, createdAt: raw.createdAt,
+    });
+  }
+  return out.slice(0, 100);
+}
+
+export function validateScoreJournal(value: unknown): ScoreJournalEntry[] {
+  if (!Array.isArray(value)) return [];
+  const out: ScoreJournalEntry[] = [];
+  for (const raw of value) {
+    if (!isRecord(raw)) continue;
+    if (
+      !nonEmptyString(raw.itemId) || !nonEmptyString(raw.title) ||
+      (raw.source !== 'phoenix' && raw.source !== 'jupiter') ||
+      !finite(raw.capturedAt) || raw.capturedAt <= 0 ||
+      !finite(raw.strength) || raw.strength < 0 || raw.strength > 100 ||
+      !finite(raw.riskScore) || raw.riskScore < 0 || raw.riskScore > 100 ||
+      !nonEmptyString(raw.direction) || !finite(raw.primaryValue)
+    ) continue;
+    out.push({
+      itemId: raw.itemId, title: raw.title, source: raw.source,
+      capturedAt: raw.capturedAt, strength: raw.strength,
+      riskScore: raw.riskScore, direction: raw.direction,
+      primaryValue: raw.primaryValue,
+    });
+  }
+  return out.slice(-SCORE_JOURNAL_MAX_ENTRIES);
 }
