@@ -1,0 +1,82 @@
+# Solana Perps and Prediction Markets Hackathon — Submission Draft
+
+Deadline: 9 December 2026, 04:00 WIB (8 December 2026, 16:00 ET)
+Status: draft only. Not registered, not submitted. Final submit needs Junes's
+explicit approval after reviewing this draft and the live demo.
+
+## Project name
+Solana Opportunity Feed
+
+## Tagline
+Phoenix perps positioning vs Jupiter prediction probabilities, in one
+auditable real-time feed.
+
+## Links
+- Live demo: https://vexorhq.github.io/solana-opportunity-feed/
+- Repository: https://github.com/VexorHQ/solana-opportunity-feed
+
+## Description (paste-ready)
+Solana Opportunity Feed compares two live views of the same market sentiment.
+Phoenix perpetuals show how leveraged traders are positioned right now:
+funding, open interest, mark vs oracle deviation, and volume. Jupiter
+prediction markets show what the crowd thinks will happen: event
+probabilities, price movement, and liquidity.
+
+The app merges both into one ranked opportunity feed. Every item carries a
+deterministic score with direction, strength, risk, and plain-language
+reasons, plus the full component breakdown so anyone can audit why it ranked
+where it did. A sentiment pairs view lines up overlapping assets across the
+two venues, with an explicit warning that the contracts are not equivalent
+and the gap is not a risk-free hedge.
+
+Data comes from public, keyless endpoints: Phoenix REST/WebSocket for perps
+and Jupiter's prediction events API. Source status and data age are always
+visible; if a source fails or goes stale, the UI says so and shows the last
+valid snapshot instead of inventing numbers. Each opportunity deep-links to
+the exact market on Phoenix or Jupiter, so users act on the venue itself.
+No wallet connection, no signatures, no trading execution inside the app.
+
+## What was built during the hackathon
+- Live Phoenix perps ingestion (REST metadata + WebSocket market stream).
+- Live Jupiter prediction ingestion (events, sub-markets, orderbook).
+- Deterministic scoring formulas for perps and prediction markets with
+  auditable components; 12 unit tests covering scoring and normalization.
+- Ranked feed with venue/strength/risk filters, search, watchlist, and
+  responsive desktop/mobile layouts.
+- Market detail panel with metrics, orderbook snapshot, and score audit.
+- Cross-venue sentiment pairs view with non-equivalence warnings.
+- Methodology page documenting endpoints, weights, and limitations.
+- Honest stale/unavailable source handling with cached last-valid snapshots.
+
+## How it works
+Static React/Vite app, no backend. Phoenix markets stream over WebSocket;
+Jupiter events are polled over REST. Responses are validated, normalized
+(including micro-USD units), scored by transparent formulas, and rendered
+with source freshness. Watchlist and snapshot cache live in localStorage.
+
+## Limitations (stated honestly)
+- Scores are heuristics for triage, not trading signals or financial advice.
+- Phoenix and Jupiter contracts on overlapping assets are not equivalent;
+  sentiment gaps are context, not arbitrage.
+- No long history or backtest in this version.
+- Public API availability and rate limits can degrade freshness; the UI
+  labels stale data instead of hiding it.
+
+## Demo script (60-90 seconds)
+1. Open the live demo. Point at the source status pills: both venues live,
+   with data age.
+2. Scroll the ranked feed. Open the top item: direction, strength, risk,
+   reasons, and the component audit.
+3. Show a Phoenix detail: funding, open interest, mark/oracle deviation,
+   orderbook, then the deep-link button to Phoenix.
+4. Show a Jupiter detail: probability, movement, liquidity, deep-link.
+5. Open Sentiment Pairs: same asset, two venues, non-equivalence warning.
+6. Open Methodology: formulas, endpoints, limitations.
+7. Close: one feed, two sentiment views, every score auditable.
+
+## Checklist before submit
+- [ ] Junes reviews live demo on phone and desktop.
+- [ ] Register on hackathons.solana.com (email link) as Vexor.
+- [ ] Confirm payout/KYC terms for winners if the site states them.
+- [ ] Paste description, demo link, and repo link into Submit Project.
+- [ ] Final submit only after Junes's explicit yes.
