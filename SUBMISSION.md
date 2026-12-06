@@ -60,7 +60,7 @@ app. The feed finds and explains the opportunity; the venue executes it.
   asset chips, Phoenix/Jupiter/Paired source chips, clear reset, venue/
   strength/risk filters, search, watchlist, URL-synced filter state, and
   responsive desktop/mobile layouts with scrollable chip rows.
-- Market detail panel with metrics, orderbook snapshot, and score audit.
+- Market detail panel with metrics, 10-second orderbook refresh with age/cumulative depth/snapshot walk estimate, all Jupiter sub-markets, full resolution rules, local+UTC expiry, and score audit.
 - Cross-venue sentiment pairs view with non-equivalence warnings.
 - Methodology page documenting endpoints, weights, and limitations.
 - Honest stale/unavailable source handling with cached last-valid snapshots.
@@ -73,11 +73,14 @@ app. The feed finds and explains the opportunity; the venue executes it.
   so its panel may report unavailable in-browser rather than invent figures.
 - Phoenix funding/open-interest heatmap (funding extremes, largest OI,
   mark/oracle deviation, crowded long/short counts).
-- Position risk calculator (notional, size, stop, risk %, simplified
-  liquidation estimate with disclaimer).
-- Local threshold alerts (strength/funding/two-tailed extreme probability,
-  in-browser only, expandable list),
-  filtered-feed CSV export, and keyboard shortcuts.
+- Position risk calculator (entry auto-filled from selected Phoenix mark)
+  and prediction payoff calculator (price auto-filled from selected Jupiter
+  quote), both with explicit estimate disclaimers.
+- Local global + per-market alerts (in-browser only; browser notifications
+  opt-in with dedupe/cooldown), filtered-feed CSV export, keyboard-operable
+  rows/cards, skip link, reduced-motion support, and panel error boundaries.
+- One source-status overview for Phoenix, Jupiter, DexScreener, Velocity,
+  Raydium, and Meteora, plus search/filter inside the extra-market panels.
 - Session trend sparklines (page-open samples only, labeled as such),
   prediction expiry calendar from verified Jupiter close-time fields,
   watchlist summary, copy-link sharing of view/filter/detail state,

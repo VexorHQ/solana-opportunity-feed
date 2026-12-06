@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bell, Calculator, Download, ExternalLink, Flame } from 'lucide-react';
+import { Bell, Calculator, Download, ExternalLink, Flame, Trash2 } from 'lucide-react';
 import { SpotContextState } from '../hooks/useSpotContext';
 import { formatPrice, formatRelativeAge, formatSignedPct, formatUsdCompact } from '../lib/format';
 import {
@@ -11,13 +11,16 @@ import {
   evaluateAlerts,
 } from '../lib/traderTools';
 import { OpportunityItem } from '../types';
+import { validateAlertThresholds } from '../lib/storage';
+import { calculatePredictionPayoff } from '../lib/marketDetails';
+import { MarketAlertsState } from '../hooks/useMarketAlerts';
 
 const ALERT_KEY = 'sof-alert-thresholds-v1';
 
 function loadThresholds(): AlertThresholds {
   try {
     const raw = localStorage.getItem(ALERT_KEY);
-    if (raw) return { ...DEFAULT_ALERT_THRESHOLDS, ...(JSON.parse(raw) as Partial<AlertThresholds>) };
+    if (raw) return validateAlertThresholds(JSON.parse(raw), DEFAULT_ALERT_THRESHOLDS);
   } catch {
     /* defaults */
   }
@@ -30,12 +33,16 @@ export function TraderTools({
   spot,
   onSelectItem,
   nowMs,
+  selectedItem,
+  marketAlerts,
 }: {
   items: OpportunityItem[];
   filteredItems: OpportunityItem[];
   spot: SpotContextState;
   onSelectItem: (item: OpportunityItem) => void;
   nowMs: number;
+  selectedItem: OpportunityItem | null;
+  marketAlerts: MarketAlertsState;
 }) {
   const heatmap = useMemo(() => buildPhoenixHeatmap(items), [items]);
   const [thresholds, setThresholds] = useState<AlertThresholds>(loadThresholds);
@@ -56,6 +63,27 @@ export function TraderTools({
   const [entry, setEntry] = useState('');
   const [direction, setDirection] = useState<'long' | 'short'>('long');
   const [riskPct, setRiskPct] = useState('2');
+  const selectedPerpId = selectedItem?.perp ? selectedItem.id : null;
+  useEffect(() => {
+    // Auto-fill entry from the selected Phoenix mark when selection changes;
+    // later ticks do not overwrite a manual edit.
+    if (selectedItem?.perp) setEntry(String(selectedItem.perp.markPx));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPerpId]);
+
+  const [payoffStake, setPayoffStake] = useState('100');
+  const [payoffSide, setPayoffSide] = useState<'yes' | 'no'>('yes');
+  const [payoffPrice, setPayoffPrice] = useState('60');
+  const selectedPredictionId = selectedItem?.prediction ? selectedItem.id : null;
+  useEffect(() => {
+    if (selectedItem?.prediction) {
+      const hm = selectedItem.prediction.headlineMarket;
+      setPayoffPrice(String(Math.round((payoffSide === 'yes' ? hm.buyYesUsd : hm.buyNoUsd) * 1000) / 10));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPredictionId, payoffSide]);
+  const payoff = calculatePredictionPayoff(Number(payoffStake), Number(payoffPrice));
+
   const calc = calculatePositionRisk({
     capitalUsd: Number(capital),
     leverage: Number(leverage),
@@ -157,6 +185,18 @@ export function TraderTools({
             ))}
           </div>
         </div>
+        {selectedItem?.perp ? (
+          <p className="tool-muted">
+            Entry auto-filled from selected {selectedItem.perp.symbol} mark {formatPrice(selectedItem.perp.markPx)}
+            {' '}(max leverage {selectedItem.perp.maxLeverage}x).{' '}
+            <button type="button" className="seg-btn"
+              onClick={() => setEntry(String(selectedItem.perp!.markPx))}>
+              Use current mark
+            </button>
+          </p>
+        ) : (
+          <p className="tool-muted">Select a Phoenix market to auto-fill entry from its mark price.</p>
+        )}
         <div className="tool-fields">
           {num('Capital (USD)', capital, setCapital)}
           {num('Leverage (x)', leverage, setLeverage, '0.5')}
@@ -182,6 +222,41 @@ export function TraderTools({
 
       <div className="tool-card">
         <div className="tool-head">
+          <h3><Calculator size={15} /> Prediction payoff calculator</h3>
+          <div className="seg-group" role="group" aria-label="Prediction side">
+            {(['yes', 'no'] as const).map((side) => (
+              <button key={side} className={`seg-btn ${payoffSide === side ? 'active' : ''}`}
+                onClick={() => setPayoffSide(side)}>{side}</button>
+            ))}
+          </div>
+        </div>
+        {selectedItem?.prediction ? (
+          <p className="tool-muted">
+            Price auto-filled from selected Jupiter {payoffSide === 'yes' ? 'Buy Yes' : 'Buy No'} quote.
+          </p>
+        ) : (
+          <p className="tool-muted">Select a Jupiter market to auto-fill the {payoffSide} price, or enter it manually.</p>
+        )}
+        <div className="tool-fields">
+          {num('Stake (USD)', payoffStake, setPayoffStake)}
+          {num('Price (¢, 0–100)', payoffPrice, setPayoffPrice, '0.1')}
+        </div>
+        {payoff ? (
+          <div className="calc-out">
+            <span>Shares <strong>{payoff.shares.toFixed(2)}</strong></span>
+            <span>Max payout <strong>{formatUsdCompact(payoff.maxPayoutUsd)}</strong></span>
+            <span>Max profit <strong>{formatUsdCompact(payoff.maxProfitUsd)} ({payoff.returnOnStakePct.toFixed(1)}%)</strong></span>
+            <span>Max loss <strong>{formatUsdCompact(payoff.maxLossUsd)}</strong></span>
+            <span>Break-even probability <strong>{payoff.breakEvenProbPct.toFixed(1)}%</strong></span>
+          </div>
+        ) : (
+          <p className="tool-muted">Enter a stake and a price between 0¢ and 100¢.</p>
+        )}
+        <p className="tool-muted">Before fees, spread, and slippage. Binary settlement assumed at 100¢.</p>
+      </div>
+
+      <div className="tool-card">
+        <div className="tool-head">
           <h3><Bell size={15} /> Local threshold alerts</h3>
           <button className="seg-btn" onClick={exportCsv} disabled={filteredItems.length === 0}>
             <Download size={13} /> Export filtered CSV ({filteredItems.length})
@@ -195,6 +270,49 @@ export function TraderTools({
           {num('Extreme Yes % (≤100−x or ≥x; 0=off)', String(thresholds.minYesProbPct), (v) =>
             setThresholds((t) => ({ ...t, minYesProbPct: Number(v) || 0 })), '1')}
         </div>
+        <div className="tool-head" style={{ marginTop: 12 }}>
+          <h4>Per-market alerts ({marketAlerts.alerts.length})</h4>
+          <button type="button" className="seg-btn"
+            aria-pressed={marketAlerts.notificationsOptIn}
+            disabled={marketAlerts.notificationPermission === 'unsupported' || marketAlerts.notificationPermission === 'denied'}
+            onClick={() => void marketAlerts.setNotificationsOptIn(!marketAlerts.notificationsOptIn)}>
+            {marketAlerts.notificationPermission === 'unsupported'
+              ? 'Browser notifications unsupported'
+              : marketAlerts.notificationPermission === 'denied'
+                ? 'Browser notifications blocked'
+                : marketAlerts.notificationsOptIn
+                  ? 'Browser notifications on'
+                  : 'Enable browser notifications'}
+          </button>
+        </div>
+        <p className="tool-muted">
+          Create per-market alerts from a market inspector. Notifications are opt-in only,
+          deduped with a 15-minute cooldown per alert.
+        </p>
+        {marketAlerts.alerts.length > 0 ? (
+          <div className="alert-list">
+            {marketAlerts.alerts.map((alert) => {
+              const hit = marketAlerts.triggered.find((t) => t.alert.id === alert.id);
+              const target = items.find((i) => i.id === alert.itemId);
+              return (
+                <div key={alert.id} className="heatmap-row">
+                  <button type="button" className="alert-target" disabled={!target}
+                    onClick={() => target && onSelectItem(target)}>
+                    <span>{alert.title}</span>
+                    <strong>{hit ? hit.reason : `${alert.metric} ≥ ${alert.threshold} · waiting`}</strong>
+                  </button>
+                  <button type="button" className="icon-btn" aria-label={`Delete alert for ${alert.title}`}
+                    onClick={() => marketAlerts.removeAlert(alert.id)}>
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="tool-muted">No per-market alerts yet.</p>
+        )}
+        <h4 style={{ marginTop: 12 }}>Global threshold triggers</h4>
         {alerts.length > 0 ? (
           <div className="alert-list">
             {visibleAlerts.map((a, idx) => {

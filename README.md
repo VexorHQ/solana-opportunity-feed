@@ -1,6 +1,6 @@
 # Solana Opportunity Feed — Phoenix Perps × Jupiter Prediction
 
-A responsive, static web terminal that aggregates live market streams from **Phoenix Perpetuals** and **Jupiter Prediction Markets** on Solana, comparing derivatives trader positioning against public prediction market odds using **auditable deterministic formulas**.
+A responsive, static web terminal that aggregates live Solana market data from **Phoenix Perpetuals**, **Jupiter Prediction Markets**, **DexScreener** spot pairs, **Velocity** perps, and **Raydium / Meteora** pools. The scored main feed compares Phoenix derivatives positioning against Jupiter prediction odds using **auditable deterministic formulas**; the other sources are context panels with their own search/filter and honest live/stale/unavailable status.
 
 Built strictly as a read-only analytics desk: no wallet connection, no transaction signatures, no private keys or seed phrases, and no in-app trade execution.
 
@@ -29,13 +29,13 @@ npm run build
 npm run preview
 ```
 
-Because `vite.config.ts` sets `base: './'` and all data is fetched directly from CORS-enabled public endpoints in the browser, the generated `dist/` directory can be hosted on any static host (GitHub Pages, Cloudflare Pages, Netlify, Vercel, or `npx serve dist`).
+Because `vite.config.ts` sets `base: './'` and data is fetched directly from public endpoints in the browser (Velocity excepted — see its CORS note below), the generated `dist/` directory can be hosted on any static host (GitHub Pages, Cloudflare Pages, Netlify, Vercel, or `npx serve dist`).
 
 ---
 
 ## Live Data Sources
 
-Both protocol APIs were tested live from this workspace and confirmed **keyless** and **CORS-enabled** (`access-control-allow-origin: *`):
+All sources below were tested live from this workspace on 2026-12-06 and are **keyless**. CORS is `access-control-allow-origin: *` except Velocity, whose Data API sends no CORS header:
 
 | Source | Endpoint | Transport | Keyless? | Data Retrieved |
 | --- | --- | --- | --- | --- |
@@ -44,6 +44,11 @@ Both protocol APIs were tested live from this workspace and confirmed **keyless*
 | **Phoenix Perps** | `https://perp-api.phoenix.trade/v1/view/orderbook/{symbol}` | REST | Yes | On-demand L2 bids/asks & spread bps inside Market Detail |
 | **Jupiter Prediction** | `https://api.jup.ag/prediction/v1/events` | REST | Yes | Active prediction events (`crypto`, `economics`, `finance`, `tech`), binary Yes/No quotes, 24h & total USD volume, rules |
 | **Jupiter Prediction** | `https://api.jup.ag/prediction/v1/orderbook/{marketId}` | REST | Yes | On-demand Yes/No orderbook depth in Market Detail |
+| **DexScreener** | `https://api.dexscreener.com/tokens/v1/solana/{mint}` | REST | Yes | Deepest Solana spot pair for SOL/JUP/ETH/BONK/PYTH/RAY: price, 24h change, liquidity, volume |
+| **Velocity** | `https://data.velocity.exchange/stats/markets` | REST | Yes | Perp mark/oracle, 24h change, 24h funding, long/short OI. **No CORS header** — browser fetch may be blocked; panel then reports unavailable, never invented figures |
+| **Raydium** | `https://api-v3.raydium.io/pools/info/list` | REST | Yes | Top pools by 24h volume with TVL |
+| **Meteora DLMM** | `https://dlmm.datapi.meteora.ag/pools` | REST | Yes | Top DLMM pools by 24h volume with TVL |
+| **Meteora DAMM v2** | `https://damm-v2.datapi.meteora.ag/pools` | REST | Yes | Top DAMM v2 pools by 24h volume with TVL |
 
 ### Verified Deep-Links
 - **Phoenix Perps:** `https://www.phoenix.trade/{symbol}` (e.g. `https://www.phoenix.trade/BTC`)
@@ -52,9 +57,17 @@ Both protocol APIs were tested live from this workspace and confirmed **keyless*
 ### Resilience & Honest Degradation
 - Every HTTP request uses an `AbortController` timeout (8–10s) and bounded retry logic (`maxRetries: 1` for transient errors; immediate fail on `4xx` except `429`).
 - Malformed, `NaN`, non-positive price, or closed-market records are filtered out and counted in `droppedCount`.
-- Valid snapshots are cached locally in `localStorage`. If a live feed fails or rate-limits, the UI either displays the cached snapshot explicitly labeled **Stale** with its capture timestamp, or marks the source **Unavailable** with the concrete error—never substituting fabricated numbers.
+- Source health for all seven sources is shown in one overview strip, plus per-panel status.
+- Valid snapshots are cached locally in `localStorage` and runtime-validated on read; corrupt entries are dropped. If a live feed fails or rate-limits, the UI either displays the cached snapshot explicitly labeled **Stale** with its capture timestamp, or marks the source **Unavailable** with the concrete error—never substituting fabricated numbers.
 
 ---
+
+### Units (read before comparing venues)
+- Phoenix funding is % per hour and annualized APR %; Phoenix open interest is shown in USD.
+- Velocity funding is the 24h fraction converted to % per 24h; Velocity open interest long/short is in **base units** (e.g. SOL), not USD — do not compare it directly with Phoenix OI USD.
+- Jupiter probabilities are %; spreads and payoff prices are cents (¢); prediction liquidity proxy is total traded volume USD, not orderbook depth.
+- Pool TVL/volume (Raydium/Meteora) and DexScreener liquidity/volume are USD.
+- Session trend delta is perp price % and prediction odds percentage points (pp), since page open only.
 
 ## Deterministic Scoring Methodology
 
@@ -88,8 +101,8 @@ Overlapping assets (`BTC`, `ETH`, `SOL`, `XRP`, `DOGE`, `HYPE`, `NVDA`, `GOLD`) 
 - **Solana spot context:** deepest DexScreener Solana pair (public, keyless `GET https://api.dexscreener.com/tokens/v1/solana/{mint}`, verified live 2026-12-06) for SOL, JUP, ETH, BONK, PYTH, RAY — price, 24h change, liquidity, volume, deep-link, with live/stale/unavailable status and cached last-valid snapshot.
 - **More Solana markets:** Velocity perps vs Phoenix (mark, 24h change, 24h funding, long/short OI from the public keyless `GET https://data.velocity.exchange/stats/markets`, verified 200 live 2026-12-06; the API sends no CORS header, so browser fetches may be blocked and the panel then reports unavailable honestly), plus top pools by 24h volume from Raydium (`api-v3.raydium.io`, CORS `*`), Meteora DLMM (`dlmm.datapi.meteora.ag`, CORS `*`), and Meteora DAMM v2 (`damm-v2.datapi.meteora.ag`, CORS `*`) with TVL, volume, deep-links, and live/stale/unavailable status per source.
 - **Phoenix funding & OI heatmap:** funding extremes vs the +10.95% APR baseline, largest open interest, largest mark/oracle deviation, crowded long/short counts.
-- **Position risk calculator:** capital, leverage, entry, direction, risk % → notional, size, stop, risk USD/%, simplified isolated-margin liquidation estimate (0.5% maintenance; ignores fees/funding/tiers; educational only).
-- **Local threshold alerts:** strength / |funding APR| / extreme Yes probability (two-tailed: ≤100−x% or ≥x%), evaluated in-browser, settings in `localStorage`, no server; the full triggered list can be expanded.
+- **Position risk calculator:** capital, leverage, entry (auto-filled from the selected Phoenix mark), direction, risk % → notional, size, stop, risk USD/%, simplified isolated-margin liquidation estimate (0.5% maintenance; ignores fees/funding/tiers; educational only). **Prediction payoff calculator:** stake + Yes/No price in cents (auto-filled from the selected Jupiter quote) → shares, max payout/profit/loss, break-even probability, before fees/spread/slippage.
+- **Local alerts:** global thresholds (strength / |funding APR| / two-tailed extreme Yes probability) plus **per-market alerts** created from the inspector. Evaluated in-browser, settings in validated `localStorage`, no server. Browser notifications are opt-in only, deduped with a 15-minute cooldown per alert.
 - **CSV export** of the currently filtered feed. **Keyboard:** `/` focuses search, `1`/`2`/`3` switch Feed/Pairs/Methodology.
 - **Session trend sparklines:** mark price / Yes probability (and funding APR / spread in the inspector) sampled while the page stays open, throttled and capped — explicitly labeled session trend, not long history. Table, inspector, and watchlist all report the same page-open delta (perp price %, prediction odds pp) from one shared baseline; the scoring session-odds component separately uses the first local capture.
 - **Prediction expiry calendar:** soonest Jupiter close times from the verified `metadata.closeTime` (ISO) / sub-market `closeTime` (epoch seconds) fields; past or unknown close times are excluded, never estimated.
@@ -98,9 +111,14 @@ Overlapping assets (`BTC`, `ETH`, `SOL`, `XRP`, `DOGE`, `HYPE`, `NVDA`, `GOLD`) 
 - **One-click filter presets:** Semua, Peluang kuat (strength ≥65), Risiko rendah, Likuid (liquidity proxy + 24h volume ≥$100k), Funding ekstrem (Phoenix funding APR ≥30 points from the +10.95% baseline), Expiry dekat (Jupiter close time within 7 days, soonest first), and Watchlist — plus SOL/BTC/ETH/JUP/BONK asset chips, Phoenix/Jupiter/Paired source chips, a clear Reset filter button, active-state highlighting, and horizontally scrollable chip rows on mobile. Presets change the real filters and URL state (`funding=extreme`, `expiry=soon`, preset sorts) and compose with the asset chips.
 - **Compact density mode** for monitoring many markets, plus **minimum liquidity-proxy** (perp open interest / prediction total volume) and **minimum 24h volume** filters — all reflected in the URL.
 - **Selected-market risk panel:** funding, mark/oracle deviation, liquidity proxy, volume, and crowded/thin/stale warnings for the inspected market.
+- **Inspector depth:** orderbook refreshes every 10 seconds with fetched-age, cumulative depth, and a simple snapshot walk/slippage estimate for a chosen USD notional (Jupiter shows displayed bid depth only, not an executable quote). All Jupiter sub-markets are listed, resolution rules expand in full, and expiry shows local time plus UTC.
+- **Panel source search:** Velocity/Raydium/Meteora panels have their own search filter. They are not merged into the scored feed, watchlist, alerts, or CSV yet — that boundary is stated in the UI.
+- **Accessibility & resilience:** keyboard-operable feed rows/cards (Enter/Space), visible focus, skip link, reduced-motion support, and panel-level error boundaries.
 
 ## Limitations & Disclosures
 
 - **Not Financial Advice / Not Arbitrage:** Phoenix perpetual futures and Jupiter prediction contracts have different settlement mechanics, expiries, and liquidity depths. Cross-venue divergence highlights differing sentiment, not risk-free hedging.
 - **Session-Scoped Probability Delta:** Jupiter's public `/prediction/v1/events` endpoint returns live quotes and 24h volume without historical probability candles; therefore, `Session Odds Δ` starts at `0.0 pp` on initial browser load and updates as local snapshots accumulate.
-- **Browser Local Storage:** Watchlists and baseline snapshots (`market_snapshots`) are stored locally in the browser (`localStorage`) with no server persistence.
+- **Browser Local Storage:** Watchlists, baselines, caches, and alert settings are stored locally (`localStorage`, runtime-validated on read) with no server persistence.
+- **Velocity CORS:** its Data API sends no CORS header, so the Velocity panel may be unavailable in-browser even though the API itself is live.
+- **No accuracy claim:** scores are deterministic triage heuristics. There is no long history, backtest, or forward-test journal in this version, so signal accuracy is unproven.

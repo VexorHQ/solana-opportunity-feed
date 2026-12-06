@@ -15,6 +15,9 @@ import { SentimentPairsView } from './components/SentimentPairsView';
 import { SourceBanner } from './components/SourceBanner';
 import { TraderTools } from './components/TraderTools';
 import { ExtraMarkets } from './components/ExtraMarkets';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { SourceOverview } from './components/SourceOverview';
+import { useMarketAlerts } from './hooks/useMarketAlerts';
 import { useExtraMarkets } from './hooks/useExtraMarkets';
 import { useSpotContext } from './hooks/useSpotContext';
 import { ActiveView, TopBar } from './components/TopBar';
@@ -57,6 +60,7 @@ export function App() {
   } = useOpportunityFeed();
   const spotContext = useSpotContext();
   const extraMarkets = useExtraMarkets();
+  const marketAlerts = useMarketAlerts(items);
 
   const initialUrlState = useMemo<AppUrlState>(
     () =>
@@ -523,6 +527,7 @@ export function App() {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <TopBar
         activeView={activeView}
         onChangeView={handleChangeView}
@@ -535,18 +540,28 @@ export function App() {
         nowMs={nowMs}
       />
 
-      <main className="main-container">
+      <main className="main-container" id="main-content" tabIndex={-1}>
         <SourceBanner phoenixStatus={phoenixStatus} jupiterStatus={jupiterStatus} />
+        <SourceOverview
+          phoenixStatus={phoenixStatus}
+          jupiterStatus={jupiterStatus}
+          spot={spotContext}
+          extra={extraMarkets}
+          nowMs={nowMs}
+        />
 
         {activeView === 'feed' && (
           <>
+            <ErrorBoundary label="Cross-venue snapshot">
             <CrossVenueStrip
               pairs={pairs}
               isLoading={!allSourcesReady}
               onSelectItem={handleSelectItem}
               onOpenPairsTab={() => handleChangeView('pairs')}
             />
+            </ErrorBoundary>
 
+            <ErrorBoundary label="Expiry calendar and watchlist">
             <MarketExtras
               items={items}
               watchlist={watchlist}
@@ -555,16 +570,23 @@ export function App() {
               isLoading={!allSourcesReady}
               sessionHistory={sessionHistory}
             />
+            </ErrorBoundary>
 
+            <ErrorBoundary label="Trader tools">
             <TraderTools
               items={items}
               filteredItems={filteredItems}
               spot={spotContext}
               onSelectItem={handleSelectItem}
               nowMs={nowMs}
+              selectedItem={selectedItem}
+              marketAlerts={marketAlerts}
             />
+            </ErrorBoundary>
 
-            <ExtraMarkets items={items} extra={extraMarkets} nowMs={nowMs} />
+            <ErrorBoundary label="More Solana markets">
+              <ExtraMarkets items={items} extra={extraMarkets} nowMs={nowMs} />
+            </ErrorBoundary>
 
             <div className={`workspace-grid ${selectedItem ? 'with-inspector' : ''}`}>
               <FeedTable
@@ -615,6 +637,7 @@ export function App() {
                       onToggleWatchlist={toggleWatchlist}
                       sessionHistory={sessionHistory}
                       nowMs={nowMs}
+                      onAddMarketAlert={marketAlerts.addAlert}
                     />
                   </div>
                 </div>
@@ -625,7 +648,7 @@ export function App() {
 
         {activeView === 'pairs' && (
           <div className={`workspace-grid ${selectedItem ? 'with-inspector' : ''}`}>
-            <SentimentPairsView pairs={pairs} isLoading={!allSourcesReady} onInspect={handleSelectItem} />
+            <ErrorBoundary label="Sentiment pairs"><SentimentPairsView pairs={pairs} isLoading={!allSourcesReady} onInspect={handleSelectItem} /></ErrorBoundary>
 
             {selectedItem && (
               <div className="inspector-overlay" onClick={handleCloseInspector}>
@@ -639,6 +662,7 @@ export function App() {
                     onToggleWatchlist={toggleWatchlist}
                     sessionHistory={sessionHistory}
                     nowMs={nowMs}
+                    onAddMarketAlert={marketAlerts.addAlert}
                   />
                 </div>
               </div>
@@ -646,12 +670,12 @@ export function App() {
           </div>
         )}
 
-        {activeView === 'methodology' && <MethodologyView />}
+        {activeView === 'methodology' && (<ErrorBoundary label="Methodology"><MethodologyView /></ErrorBoundary>)}
       </main>
 
       <footer className="disclaimer-footer">
         <span>
-          Read-only Solana analytics · Phoenix Perps &amp; Jupiter Prediction · No wallet
+          Read-only Solana analytics · Phoenix, Jupiter, DexScreener, Velocity, Raydium, Meteora · No wallet
           connection, signatures, or trade execution.
         </span>
         <span>

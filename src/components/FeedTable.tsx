@@ -497,6 +497,16 @@ export function FeedTable({
                         key={item.id}
                         className={`feed-row ${isSelected ? 'selected' : ''}`}
                         onClick={() => onSelect(item)}
+                        tabIndex={0}
+                        role="button"
+                        aria-label={`Inspect ${item.title}`}
+                        aria-pressed={isSelected}
+                        onKeyDown={(e) => {
+                          if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+                            e.preventDefault();
+                            onSelect(item);
+                          }
+                        }}
                       >
                         <td>
                           <div className="market-cell">
@@ -611,6 +621,16 @@ export function FeedTable({
                     key={item.id}
                     className={`mobile-feed-card ${isSelected ? 'selected' : ''}`}
                     onClick={() => onSelect(item)}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`Inspect ${item.title}`}
+                    aria-pressed={isSelected}
+                    onKeyDown={(e) => {
+                      if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+                        e.preventDefault();
+                        onSelect(item);
+                      }
+                    }}
                   >
                     <div className="mobile-card-row">
                       <div className="market-cell">

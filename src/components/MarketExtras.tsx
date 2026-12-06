@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { CalendarClock, Star } from 'lucide-react';
-import { formatSignedPct, formatUsdCompact, formatUtcTime } from '../lib/format';
+import { formatLocalAndUtcTime, formatSignedPct, formatUsdCompact } from '../lib/format';
 import { buildPredictionCalendar, SessionHistory, summarizeWatchlist } from '../lib/traderTools';
 import { OpportunityItem } from '../types';
 
@@ -46,9 +46,9 @@ export function MarketExtras({
                 key={entry.item.id}
                 className="heatmap-row"
                 onClick={() => onSelectItem(entry.item)}
-                title={`${entry.item.title} · closes ${formatUtcTime(entry.closeAtMs)}`}
+                title={`${entry.item.title} · closes ${formatLocalAndUtcTime(entry.closeAtMs)}`}
               >
-                <span>{entry.item.title}</span>
+                <span>{entry.item.title}<br /><span className="tool-muted">closes {formatLocalAndUtcTime(entry.closeAtMs)}</span></span>
                 <strong>
                   {entry.countdownLabel} ·{' '}
                   {entry.item.prediction!.headlineMarket.yesProbPct.toFixed(0)}% Yes ·{' '}

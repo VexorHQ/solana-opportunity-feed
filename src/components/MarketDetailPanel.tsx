@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ExternalLink, ShieldAlert, Star, X } from 'lucide-react';
+import { BellPlus, ExternalLink, ShieldAlert, Star, X } from 'lucide-react';
 import {
   JupiterOrderbookSnapshot,
   OpportunityItem,
@@ -7,6 +7,7 @@ import {
   ScoreComponent,
 } from '../types';
 import {
+  formatLocalAndUtcTime,
   formatPrice,
   formatRelativeAge,
   formatSignedPct,
@@ -15,7 +16,14 @@ import {
 } from '../lib/format';
 import { fetchJupiterOrderbook } from '../lib/jupiterApi';
 import { fetchPhoenixOrderbook } from '../lib/phoenixApi';
-import { buildSelectedRiskSummary, sessionDeltaForItem, SessionHistory, sparklinePoints } from '../lib/traderTools';
+import { buildSelectedRiskSummary, predictionCloseAtMs, sessionDeltaForItem, SessionHistory, sparklinePoints } from '../lib/traderTools';
+import {
+  cumulativeJupiterDepth,
+  cumulativePhoenixDepth,
+  estimateJupiterDepthWalk,
+  estimatePhoenixSlippage,
+  MarketAlertMetric,
+} from '../lib/marketDetails';
 import { directionBadgeClass, riskBadgeClass, strengthColor } from './FeedTable';
 
 interface MarketDetailPanelProps {
@@ -27,6 +35,7 @@ interface MarketDetailPanelProps {
   onToggleWatchlist: (id: string) => void;
   sessionHistory: SessionHistory;
   nowMs: number;
+  onAddMarketAlert: (item: OpportunityItem, metric: MarketAlertMetric, threshold: number) => void;
 }
 
 function ComponentList({
@@ -81,11 +90,16 @@ export function MarketDetailPanel({
   onToggleWatchlist,
   sessionHistory,
   nowMs,
+  onAddMarketAlert,
 }: MarketDetailPanelProps) {
   const [phoenixOb, setPhoenixOb] = useState<PhoenixOrderbookSnapshot | null>(null);
   const [jupiterOb, setJupiterOb] = useState<JupiterOrderbookSnapshot | null>(null);
   const [obError, setObError] = useState<string | null>(null);
   const [obLoading, setObLoading] = useState(false);
+  const [obNotional, setObNotional] = useState('1000');
+  const [alertMetric, setAlertMetric] = useState<MarketAlertMetric>('strength');
+  const [alertThreshold, setAlertThreshold] = useState('80');
+  const [alertSaved, setAlertSaved] = useState(false);
   const panelRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -95,7 +109,14 @@ export function MarketDetailPanel({
   }, [item.id]);
 
   useEffect(() => {
+    setAlertMetric('strength');
+    setAlertThreshold('80');
+    setAlertSaved(false);
+  }, [item.id]);
+
+  useEffect(() => {
     let cancelled = false;
+    let timer: number | undefined;
     setPhoenixOb(null);
     setJupiterOb(null);
     setObError(null);
@@ -105,25 +126,29 @@ export function MarketDetailPanel({
       try {
         if (item.perp) {
           const ob = await fetchPhoenixOrderbook(item.perp.symbol);
-          if (!cancelled) setPhoenixOb(ob);
+          if (!cancelled) { setPhoenixOb(ob); setObError(null); }
         } else if (item.prediction) {
           const ob = await fetchJupiterOrderbook(item.prediction.headlineMarket.marketId);
-          if (!cancelled) setJupiterOb(ob);
+          if (!cancelled) { setJupiterOb(ob); setObError(null); }
         }
       } catch (err) {
         if (!cancelled) {
           setObError(err instanceof Error ? err.message : 'Orderbook snapshot unavailable');
         }
       } finally {
-        if (!cancelled) setObLoading(false);
+        if (!cancelled) {
+          setObLoading(false);
+          timer = window.setTimeout(loadOb, 10_000);
+        }
       }
     };
 
     void loadOb();
     return () => {
       cancelled = true;
+      if (timer) window.clearTimeout(timer);
     };
-  }, [item.id]);
+  }, [item.id, item.perp?.symbol, item.prediction?.headlineMarket.marketId]);
 
   const sColor = strengthColor(item.score.strength);
   const rColor =
@@ -317,6 +342,12 @@ export function MarketDetailPanel({
               </div>
             </div>
             <div className="metric-box">
+              <div className="metric-label">Closes (local · UTC)</div>
+              <div className="metric-value mono">
+                {formatLocalAndUtcTime(predictionCloseAtMs(item))}
+              </div>
+            </div>
+            <div className="metric-box">
               <div className="metric-label">Page-open Odds Δ</div>
               <div className="metric-value mono">
                 {(() => {
@@ -335,7 +366,7 @@ export function MarketDetailPanel({
                 Active Outcome Brackets ({item.prediction.subMarkets.length})
               </div>
               <div className="submarket-list">
-                {item.prediction.subMarkets.slice(0, 5).map((sub) => (
+                {item.prediction.subMarkets.map((sub) => (
                   <div key={sub.marketId} className="submarket-item">
                     <span style={{ color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {sub.title}
@@ -351,72 +382,140 @@ export function MarketDetailPanel({
         </>
       )}
 
-      {/* Live Orderbook Depth Snapshot */}
+      {/* Live Orderbook: refreshes every 10s while inspector is open */}
       <div className="breakdown-card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontWeight: 600, fontSize: 12 }}>Live Orderbook Snapshot</span>
-          {phoenixOb?.spreadBps !== null && phoenixOb?.spreadBps !== undefined && (
-            <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-              Spread {phoenixOb.spreadBps.toFixed(2)} bps
-            </span>
-          )}
-          {jupiterOb && (
-            <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-              Depth {formatUsdCompact(jupiterOb.totalDepthUsd)}
-            </span>
-          )}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span style={{ fontWeight: 600, fontSize: 12 }}>Live Orderbook (refresh 10s)</span>
+          <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+            {phoenixOb?.spreadBps != null ? `Spread ${phoenixOb.spreadBps.toFixed(2)} bps · ` : ''}
+            {jupiterOb ? `Depth ${formatUsdCompact(jupiterOb.totalDepthUsd)} · ` : ''}
+            {(phoenixOb ?? jupiterOb)
+              ? `fetched ${formatRelativeAge((phoenixOb ?? jupiterOb)!.fetchedAt, nowMs)}`
+              : obLoading ? 'fetching…' : 'no snapshot yet'}
+          </span>
         </div>
 
-        {obLoading && (
+        <label className="tool-field" style={{ maxWidth: 220 }}>
+          <span>Slippage estimate notional (USD)</span>
+          <input type="number" inputMode="decimal" min="0" step="any" value={obNotional}
+            onChange={(e) => setObNotional(e.target.value)} />
+        </label>
+
+        {obLoading && !phoenixOb && !jupiterOb && (
           <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Fetching live orderbook...</div>
         )}
-        {obError && <div style={{ fontSize: 12, color: '#fbbf24' }}>{obError}</div>}
-
-        {phoenixOb && (
-          <div className="orderbook-grid mono">
-            <div className="ob-col">
-              <div style={{ color: '#34d399', marginBottom: 4, fontWeight: 600 }}>Bids (Size)</div>
-              {phoenixOb.bids.slice(0, 5).map(([px, sz], i) => (
-                <div key={i} className="ob-row">
-                  <span className="pos">{formatPrice(px)}</span>
-                  <span style={{ color: 'var(--text-secondary)' }}>{sz.toFixed(3)}</span>
-                </div>
-              ))}
-            </div>
-            <div className="ob-col">
-              <div style={{ color: '#f87171', marginBottom: 4, fontWeight: 600 }}>Asks (Size)</div>
-              {phoenixOb.asks.slice(0, 5).map(([px, sz], i) => (
-                <div key={i} className="ob-row">
-                  <span className="neg">{formatPrice(px)}</span>
-                  <span style={{ color: 'var(--text-secondary)' }}>{sz.toFixed(3)}</span>
-                </div>
-              ))}
-            </div>
+        {obError && (
+          <div style={{ fontSize: 12, color: '#fbbf24' }}>
+            {obError}{(phoenixOb ?? jupiterOb) ? ' — showing last snapshot above its age.' : ''}
           </div>
         )}
 
-        {jupiterOb && (
-          <div className="orderbook-grid mono">
-            <div className="ob-col">
-              <div style={{ color: '#34d399', marginBottom: 4, fontWeight: 600 }}>Yes Bids (USD)</div>
-              {jupiterOb.yesBids.slice(0, 5).map((row, i) => (
-                <div key={i} className="ob-row">
-                  <span className="pos">{row.priceCents}¢</span>
-                  <span style={{ color: 'var(--text-secondary)' }}>{formatUsdCompact(row.sizeUsd)}</span>
+        {phoenixOb && (() => {
+          const notional = Number(obNotional);
+          const buy = estimatePhoenixSlippage(phoenixOb.asks, 'buy', notional);
+          const sell = estimatePhoenixSlippage(phoenixOb.bids, 'sell', notional);
+          const fmtWalk = (w: typeof buy) => w && w.averagePrice !== null
+            ? `avg ${formatPrice(w.averagePrice)} · slip ${w.slippageBps?.toFixed(1)} bps · filled ${w.fillPct.toFixed(0)}% (${w.levelsUsed} levels)`
+            : 'not enough displayed depth';
+          return (
+            <>
+              <div className="orderbook-grid mono">
+                <div className="ob-col">
+                  <div style={{ color: '#34d399', marginBottom: 4, fontWeight: 600 }}>Bids · size · cum USD</div>
+                  {cumulativePhoenixDepth(phoenixOb.bids).slice(0, 8).map((row, i) => (
+                    <div key={i} className="ob-row">
+                      <span className="pos">{formatPrice(row.price)}</span>
+                      <span style={{ color: 'var(--text-secondary)' }}>{row.sizeBase.toFixed(3)} · {formatUsdCompact(row.cumulativeUsd)}</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-            <div className="ob-col">
-              <div style={{ color: '#f87171', marginBottom: 4, fontWeight: 600 }}>No Bids (USD)</div>
-              {jupiterOb.noBids.slice(0, 5).map((row, i) => (
-                <div key={i} className="ob-row">
-                  <span className="neg">{row.priceCents}¢</span>
-                  <span style={{ color: 'var(--text-secondary)' }}>{formatUsdCompact(row.sizeUsd)}</span>
+                <div className="ob-col">
+                  <div style={{ color: '#f87171', marginBottom: 4, fontWeight: 600 }}>Asks · size · cum USD</div>
+                  {cumulativePhoenixDepth(phoenixOb.asks).slice(0, 8).map((row, i) => (
+                    <div key={i} className="ob-row">
+                      <span className="neg">{formatPrice(row.price)}</span>
+                      <span style={{ color: 'var(--text-secondary)' }}>{row.sizeBase.toFixed(3)} · {formatUsdCompact(row.cumulativeUsd)}</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                Walk estimate for {formatUsdCompact(notional)}: buy {fmtWalk(buy)}; sell {fmtWalk(sell)}.
+                Snapshot only — ignores fees, latency, hidden liquidity.
+              </div>
+            </>
+          );
+        })()}
+
+        {jupiterOb && (() => {
+          const notional = Number(obNotional);
+          const yesWalk = estimateJupiterDepthWalk(jupiterOb.yesBids, notional);
+          const noWalk = estimateJupiterDepthWalk(jupiterOb.noBids, notional);
+          const fmtWalk = (w: typeof yesWalk) => w && w.averagePrice !== null
+            ? `avg bid ${w.averagePrice.toFixed(1)}¢ · ${w.slippageBps?.toFixed(1)} bps vs best · filled ${w.fillPct.toFixed(0)}%`
+            : 'not enough displayed depth';
+          return (
+            <>
+              <div className="orderbook-grid mono">
+                <div className="ob-col">
+                  <div style={{ color: '#34d399', marginBottom: 4, fontWeight: 600 }}>Yes Bids · USD · cum</div>
+                  {cumulativeJupiterDepth(jupiterOb.yesBids).slice(0, 8).map((row, i) => (
+                    <div key={i} className="ob-row">
+                      <span className="pos">{row.priceCents}¢</span>
+                      <span style={{ color: 'var(--text-secondary)' }}>{formatUsdCompact(row.sizeUsd)} · {formatUsdCompact(row.cumulativeUsd)}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="ob-col">
+                  <div style={{ color: '#f87171', marginBottom: 4, fontWeight: 600 }}>No Bids · USD · cum</div>
+                  {cumulativeJupiterDepth(jupiterOb.noBids).slice(0, 8).map((row, i) => (
+                    <div key={i} className="ob-row">
+                      <span className="neg">{row.priceCents}¢</span>
+                      <span style={{ color: 'var(--text-secondary)' }}>{formatUsdCompact(row.sizeUsd)} · {formatUsdCompact(row.cumulativeUsd)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                Displayed bid-depth walk for {formatUsdCompact(notional)}: Yes {fmtWalk(yesWalk)}; No {fmtWalk(noWalk)}.
+                Bids only — not an executable fill quote.
+              </div>
+            </>
+          );
+        })()}
+      </div>
+
+      {/* Per-market alert creation */}
+      <div className="breakdown-card">
+        <div style={{ fontWeight: 600, fontSize: 12 }}>Alert for this market</div>
+        <div className="tool-fields">
+          <label className="tool-field">
+            <span>Metric</span>
+            <select className="select-input" value={alertMetric}
+              onChange={(e) => {
+                const metric = e.target.value as MarketAlertMetric;
+                setAlertMetric(metric);
+                setAlertThreshold(metric === 'strength' ? '80' : metric === 'fundingAbsApr' ? '60' : '90');
+                setAlertSaved(false);
+              }}>
+              <option value="strength">Strength ≥</option>
+              {item.perp && <option value="fundingAbsApr">|Funding| APR % ≥</option>}
+              {item.prediction && <option value="yesExtreme">Yes extreme ≤100−x or ≥x</option>}
+            </select>
+          </label>
+          <label className="tool-field">
+            <span>Threshold</span>
+            <input type="number" inputMode="decimal" step="any" value={alertThreshold}
+              onChange={(e) => { setAlertThreshold(e.target.value); setAlertSaved(false); }} />
+          </label>
+        </div>
+        <button type="button" className="btn-icon" disabled={!(Number(alertThreshold) > 0)}
+          onClick={() => { onAddMarketAlert(item, alertMetric, Number(alertThreshold)); setAlertSaved(true); }}>
+          <BellPlus size={13} /> {alertSaved ? 'Alert saved' : 'Create market alert'}
+        </button>
+        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+          Stored in this browser only. Browser notifications need opt-in in Trader Tools.
+        </div>
       </div>
 
       {/* Paired Counterpart Quick Jump */}
@@ -458,9 +557,9 @@ export function MarketDetailPanel({
 
       {item.prediction?.headlineMarket.rulesPrimary && (
         <details className="breakdown-card" style={{ cursor: 'pointer' }}>
-          <summary style={{ fontWeight: 600, fontSize: 12 }}>Resolution Rules</summary>
+          <summary style={{ fontWeight: 600, fontSize: 12 }}>Resolution Rules (full text)</summary>
           <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '6px 0 0', whiteSpace: 'pre-line' }}>
-            {item.prediction.headlineMarket.rulesPrimary.slice(0, 700)}
+            {item.prediction.headlineMarket.rulesPrimary}
           </p>
         </details>
       )}

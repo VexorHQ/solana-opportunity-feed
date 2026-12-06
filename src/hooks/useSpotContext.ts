@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fetchJsonWithRetry } from '../lib/http';
 import { normalizeDexSpot, SpotContext } from '../lib/traderTools';
+import { validateSpotCache } from '../lib/storage';
 
 /**
  * Solana spot context from the public, keyless DexScreener API.
@@ -34,8 +35,7 @@ function readCache(): { spots: SpotContext[]; at: number } | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { spots: SpotContext[]; at: number };
-    return Array.isArray(parsed.spots) && parsed.spots.length > 0 ? parsed : null;
+    return validateSpotCache(JSON.parse(raw));
   } catch {
     return null;
   }

@@ -51,3 +51,26 @@ export function formatUtcTime(timestampMs: number | null): string {
   if (!timestampMs || !Number.isFinite(timestampMs)) return '—';
   return new Date(timestampMs).toISOString().slice(11, 19) + ' UTC';
 }
+
+/** Expiry in the viewer's local timezone plus explicit UTC, e.g. "7 Dec 12:00 WIB · 05:00 UTC". */
+export function formatLocalAndUtcTime(timestampMs: number | null): string {
+  if (!timestampMs || !Number.isFinite(timestampMs)) return '—';
+  const date = new Date(timestampMs);
+  const local = new Intl.DateTimeFormat(undefined, {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZoneName: 'short',
+  }).format(date);
+  const utc = new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'UTC',
+  }).format(date);
+  return `${local} · ${utc} UTC`;
+}

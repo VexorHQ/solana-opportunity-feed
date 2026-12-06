@@ -7,6 +7,7 @@ import {
   PoolSpot,
   VelocityPerp,
 } from '../lib/extraMarkets';
+import { validateExtraCache } from '../lib/storage';
 
 export type ExtraSourceState = 'connecting' | 'live' | 'stale' | 'unavailable';
 
@@ -57,7 +58,7 @@ function empty<T>(): ExtraSource<T> {
 function readCache(): Partial<Record<string, { items: unknown[]; at: number }>> {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, { items: unknown[]; at: number }>) : {};
+    return raw ? validateExtraCache(JSON.parse(raw)) : {};
   } catch {
     return {};
   }
