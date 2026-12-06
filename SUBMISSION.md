@@ -54,13 +54,21 @@ app. The feed finds and explains the opportunity; the venue executes it.
 - Live Phoenix perps ingestion (REST metadata + WebSocket market stream).
 - Live Jupiter prediction ingestion (events, sub-markets, orderbook).
 - Deterministic scoring formulas for perps and prediction markets with
-  auditable components; 12 unit tests covering scoring and normalization.
+  auditable components; unit tests covering scoring, normalization, search, URL state, and trader tools.
 - Ranked feed with venue/strength/risk filters, search, watchlist, and
   responsive desktop/mobile layouts.
 - Market detail panel with metrics, orderbook snapshot, and score audit.
 - Cross-venue sentiment pairs view with non-equivalence warnings.
 - Methodology page documenting endpoints, weights, and limitations.
 - Honest stale/unavailable source handling with cached last-valid snapshots.
+- Solana spot context from the public DexScreener API (deepest Solana pair
+  for SOL/JUP/ETH/BONK/PYTH/RAY: price, 24h change, liquidity, volume).
+- Phoenix funding/open-interest heatmap (funding extremes, largest OI,
+  mark/oracle deviation, crowded long/short counts).
+- Position risk calculator (notional, size, stop, risk %, simplified
+  liquidation estimate with disclaimer).
+- Local threshold alerts (strength/funding/probability, in-browser only),
+  filtered-feed CSV export, and keyboard shortcuts.
 
 ## How it works
 Static React/Vite app, no backend. Phoenix markets stream over WebSocket;

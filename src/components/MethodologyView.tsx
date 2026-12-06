@@ -14,6 +14,7 @@ export function MethodologyView() {
             <div>• Phoenix L2 Book: GET https://perp-api.phoenix.trade/<wbr />v1/<wbr />view/<wbr />orderbook/<wbr />{'{symbol}'}</div>
             <div>• Jupiter Events: GET https://api.jup.ag/<wbr />prediction/<wbr />v1/<wbr />events</div>
             <div>• Jupiter L2 Book: GET https://api.jup.ag/<wbr />prediction/<wbr />v1/<wbr />orderbook/<wbr />{'{marketId}'}</div>
+            <div>• Solana Spot: GET https://api.dexscreener.com/<wbr />tokens/<wbr />v1/<wbr />solana/<wbr />{'{mint}'} (deepest pair per token)</div>
           </div>
           <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>
             If a live endpoint fails or times out, the app displays the source as{' '}
@@ -80,6 +81,16 @@ export function MethodologyView() {
               wallet connection, transaction signature, private key, or seed phrase, and never
               executes trades internally.
             </li>
+          </ul>
+        </section>
+
+        <section className="method-card">
+          <h3>Trader Tools</h3>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <li><strong>Spot context:</strong> deepest DexScreener Solana pair for SOL, JUP, ETH, BONK, PYTH, RAY — price, 24h change, liquidity, volume, with live/stale/unavailable status.</li>
+            <li><strong>Funding &amp; OI heatmap:</strong> Phoenix funding extremes vs the +10.95% APR baseline, largest open interest, largest mark/oracle deviation.</li>
+            <li><strong>Risk calculator:</strong> simplified isolated-margin estimate (0.5% maintenance); ignores fees, funding, and leverage tiers. Educational only.</li>
+            <li><strong>Local alerts &amp; CSV:</strong> threshold alerts run in-browser (settings in localStorage, no server); filtered feed exports to CSV. Keyboard: / focuses search, 1/2/3 switch views.</li>
           </ul>
         </section>
       </div>

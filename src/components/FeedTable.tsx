@@ -198,7 +198,7 @@ export function FeedTable({
             <Search size={13} />
             <input
               type="search"
-              className="search-input"
+              id="market-search" className="search-input"
               placeholder="Filter BTC, SOL, Fed..."
               value={searchQuery}
               onChange={(e) => onChangeSearchQuery(e.target.value)}

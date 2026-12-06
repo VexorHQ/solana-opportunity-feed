@@ -84,6 +84,13 @@ Overlapping assets (`BTC`, `ETH`, `SOL`, `XRP`, `DOGE`, `HYPE`, `NVDA`, `GOLD`) 
 
 ---
 
+## Trader Tools
+- **Solana spot context:** deepest DexScreener Solana pair (public, keyless `GET https://api.dexscreener.com/tokens/v1/solana/{mint}`, verified live 2026-12-06) for SOL, JUP, ETH, BONK, PYTH, RAY — price, 24h change, liquidity, volume, deep-link, with live/stale/unavailable status and cached last-valid snapshot.
+- **Phoenix funding & OI heatmap:** funding extremes vs the +10.95% APR baseline, largest open interest, largest mark/oracle deviation, crowded long/short counts.
+- **Position risk calculator:** capital, leverage, entry, direction, risk % → notional, size, stop, risk USD/%, simplified isolated-margin liquidation estimate (0.5% maintenance; ignores fees/funding/tiers; educational only).
+- **Local threshold alerts:** strength / |funding APR| / extreme Yes probability, evaluated in-browser, settings in `localStorage`, no server.
+- **CSV export** of the currently filtered feed. **Keyboard:** `/` focuses search, `1`/`2`/`3` switch Feed/Pairs/Methodology.
+
 ## Limitations & Disclosures
 
 - **Not Financial Advice / Not Arbitrage:** Phoenix perpetual futures and Jupiter prediction contracts have different settlement mechanics, expiries, and liquidity depths. Cross-venue divergence highlights differing sentiment, not risk-free hedging.

@@ -1207,3 +1207,31 @@ select {
     flex-wrap: wrap;
   }
 }
+
+/* Trader tools: spot context, heatmap, risk calculator, alerts */
+.trader-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 14px; margin: 14px 0; }
+.tool-card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 14px; min-width: 0; }
+.tool-card h3 { margin: 0; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.tool-card h4 { margin: 0 0 6px; font-size: 12px; color: var(--text-secondary); }
+.tool-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.tool-muted { color: var(--text-muted); font-size: 12px; margin: 6px 0 0; }
+.spot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; }
+.spot-cell { display: flex; flex-direction: column; gap: 2px; background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 9px 10px; font-size: 12px; }
+.spot-cell:hover { background: var(--bg-hover); }
+.spot-pair { color: var(--text-secondary); font-weight: 600; display: flex; align-items: center; gap: 4px; }
+.spot-cell strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+.heatmap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 12px; }
+.heatmap-row { display: flex; justify-content: space-between; gap: 8px; width: 100%; background: transparent; border: none; border-bottom: 1px solid var(--border-subtle); color: var(--text-primary); padding: 6px 2px; font-size: 12px; cursor: pointer; text-align: left; }
+.heatmap-row:hover { background: var(--bg-hover); }
+.heatmap-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.heatmap-row strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tool-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 8px; }
+.tool-field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--text-secondary); }
+.tool-field input { background: var(--bg-canvas); border: 1px solid var(--border-subtle); color: var(--text-primary); border-radius: 5px; padding: 7px 9px; font-size: 13px; outline: none; min-height: 36px; }
+.calc-out { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.calc-out strong { color: var(--text-primary); }
+.alert-list { margin-top: 8px; }
+@media (max-width: 960px), (pointer: coarse) {
+  .tool-field input { min-height: 44px; }
+  .heatmap-row { min-height: 44px; align-items: center; }
+}

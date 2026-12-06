@@ -11,6 +11,8 @@ import { MarketDetailPanel } from './components/MarketDetailPanel';
 import { MethodologyView } from './components/MethodologyView';
 import { SentimentPairsView } from './components/SentimentPairsView';
 import { SourceBanner } from './components/SourceBanner';
+import { TraderTools } from './components/TraderTools';
+import { useSpotContext } from './hooks/useSpotContext';
 import { ActiveView, TopBar } from './components/TopBar';
 import { useOpportunityFeed } from './hooks/useOpportunityFeed';
 import { matchesSearchQuery } from './lib/search';
@@ -34,6 +36,7 @@ export function App() {
     isRefreshing,
     nowMs,
   } = useOpportunityFeed();
+  const spotContext = useSpotContext();
 
   const initialUrlState = useMemo<AppUrlState>(
     () =>
@@ -338,6 +341,24 @@ export function App() {
     syncUrl(urlState({ market: null }), 'push');
   };
 
+  // Keyboard shortcuts: "/" focuses search, 1/2/3 switch views.
+  // Ignored while typing in a field or with modifier keys held.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
+      if (e.key === '/' && !typing) {
+        e.preventDefault();
+        document.getElementById('market-search')?.focus();
+      } else if (!typing && (e.key === '1' || e.key === '2' || e.key === '3')) {
+        handleChangeView(e.key === '1' ? 'feed' : e.key === '2' ? 'pairs' : 'methodology');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   return (
     <div className="app-shell">
       <TopBar
@@ -362,6 +383,14 @@ export function App() {
               isLoading={!allSourcesReady}
               onSelectItem={handleSelectItem}
               onOpenPairsTab={() => handleChangeView('pairs')}
+            />
+
+            <TraderTools
+              items={items}
+              filteredItems={filteredItems}
+              spot={spotContext}
+              onSelectItem={handleSelectItem}
+              nowMs={nowMs}
             />
 
             <div className={`workspace-grid ${selectedItem ? 'with-inspector' : ''}`}>
