@@ -35,6 +35,12 @@ export interface OpportunityFeedState {
   jupiterStatus: SourceStatus;
   watchlist: Set<string>;
   toggleWatchlist: (id: string) => void;
+  /** True once Phoenix's initial load has settled (complete, cached, or unavailable). */
+  phoenixReady: boolean;
+  /** True once Jupiter's initial poll has settled (live, cached, or unavailable). */
+  jupiterReady: boolean;
+  /** True once both sources settled; deep-link validation must wait for this. */
+  allSourcesReady: boolean;
   refreshAll: () => void;
   isRefreshing: boolean;
   nowMs: number;
@@ -68,6 +74,9 @@ export function useOpportunityFeed(): OpportunityFeedState {
     errorMessage: null,
   });
 
+  const [phoenixReady, setPhoenixReady] = useState(false);
+  const phoenixReadyRef = useRef(false);
+  const [jupiterReady, setJupiterReady] = useState(false);
   const [watchlistIds, setWatchlistIds] = useState<string[]>(() => loadWatchlist());
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -138,6 +147,8 @@ export function useOpportunityFeed(): OpportunityFeedState {
           errorMessage: message,
         });
       }
+    } finally {
+      setJupiterReady(true);
     }
   }, []);
 
@@ -159,6 +170,8 @@ export function useOpportunityFeed(): OpportunityFeedState {
     let metaMap = new Map<string, PhoenixRawMarketMeta>();
     let currentSlot: number | null = null;
     let hasReceivedFirstTick = false;
+    let firstTickAt: number | null = null;
+    let initialLoadSettled = false;
 
     const flushTicks = () => {
       if (cancelled || tickMap.size === 0) return;
@@ -191,13 +204,29 @@ export function useOpportunityFeed(): OpportunityFeedState {
           saveCachedSourceItems('phoenix', built, now);
           lastCacheSaveAt = now;
         }
+        // The first flush fires after only ~12 ticks. Calling that "Live"
+        // (and letting deep-link validation run against a partial market
+        // list) dropped URL markets that simply had not ticked yet.
+        // Stay in "connecting" until nearly every subscribed market has
+        // ticked, or a grace period passes for quiet after-hours markets.
+        const expected = metaMap.size;
+        const coverageComplete =
+          expected === 0 || tickMap.size >= Math.max(12, Math.ceil(expected * 0.95));
+        const graceElapsed = firstTickAt !== null && now - firstTickAt > 6_000;
+        const complete = phoenixReadyRef.current || coverageComplete || graceElapsed;
+        if (complete && !initialLoadSettled) {
+          initialLoadSettled = true;
+          phoenixReadyRef.current = true;
+          setPhoenixReady(true);
+        }
         setPhoenixStatus({
           source: 'phoenix',
           label: 'Phoenix Perps',
           transport: 'WS + REST',
-          state: 'live',
+          state: complete ? 'live' : 'connecting',
           lastUpdatedAt: now,
           itemCount: built.length,
+          expectedCount: expected > 0 ? expected : null,
           droppedCount: dropped,
           errorMessage: null,
         });
@@ -206,6 +235,11 @@ export function useOpportunityFeed(): OpportunityFeedState {
 
     const fallbackToPhoenixCache = (reason: string) => {
       if (cancelled) return;
+      if (!initialLoadSettled) {
+        initialLoadSettled = true;
+        phoenixReadyRef.current = true;
+        setPhoenixReady(true);
+      }
       const cached = loadCachedSourceItems('phoenix');
       if (cached) {
         setPhoenixItems(cached.items.map((item) => ({ ...item, isStale: true })));
@@ -259,6 +293,7 @@ export function useOpportunityFeed(): OpportunityFeedState {
           try {
             const payload = JSON.parse(String(event.data));
             if (payload && payload.channel === 'market' && typeof payload.symbol === 'string') {
+              if (firstTickAt === null) firstTickAt = Date.now();
               tickMap.set(payload.symbol, {
                 tick: payload as PhoenixWsMarketTick,
                 receivedAt: Date.now(),
@@ -371,6 +406,9 @@ export function useOpportunityFeed(): OpportunityFeedState {
     jupiterStatus: effectiveJupiterStatus,
     watchlist,
     toggleWatchlist,
+    phoenixReady,
+    jupiterReady,
+    allSourcesReady: phoenixReady && jupiterReady,
     refreshAll,
     isRefreshing,
     nowMs,

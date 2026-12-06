@@ -372,9 +372,17 @@ select {
 .pair-leg-sub {
   font-size: 11px;
   color: var(--text-secondary);
-  white-space: nowrap;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+}
+
+.pair-question {
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 /* Filter Toolbar */
@@ -753,6 +761,14 @@ select {
   max-width: 250px;
   line-height: 1.35;
   white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.feed-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
 }
 
 .freshness-cell {
@@ -1081,8 +1097,10 @@ select {
   color: var(--text-secondary);
   min-width: 0;
   max-width: 100%;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  /* Prefer breaking at the <wbr> points in endpoint URLs over splitting
+     hostnames like "perp-api" across lines. */
+  overflow-wrap: break-word;
+  word-break: normal;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1162,5 +1180,30 @@ select {
   }
   .pairs-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Touch targets: ~44px on coarse pointers / small screens, desktop unchanged */
+@media (max-width: 960px), (pointer: coarse) {
+  .nav-tab,
+  .seg-btn,
+  .btn-icon,
+  .select-input,
+  .search-input {
+    min-height: 44px;
+  }
+  .seg-btn {
+    padding: 10px 12px;
+  }
+  .btn-icon {
+    padding: 10px 14px;
+  }
+  .icon-btn,
+  .workspace-grid.with-inspector .feed-table .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .segmented {
+    flex-wrap: wrap;
   }
 }

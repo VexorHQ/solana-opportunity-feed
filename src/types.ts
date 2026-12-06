@@ -10,6 +10,8 @@ export interface SourceStatus {
   state: SourceHealthState;
   lastUpdatedAt: number | null;
   itemCount: number;
+  /** Total markets expected from the source, when known before loading completes. */
+  expectedCount?: number | null;
   droppedCount: number;
   errorMessage: string | null;
 }

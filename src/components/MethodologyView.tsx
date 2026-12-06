@@ -9,11 +9,11 @@ export function MethodologyView() {
             the browser—no fabricated figures, no backend proxy, and no wallet signatures.
           </p>
           <div className="method-formula mono">
-            <div>• Phoenix Metadata: GET https://perp-api.phoenix.trade/v1/view/markets</div>
-            <div>• Phoenix Live Stream: wss://perp-api.phoenix.trade/v1/ws (channel: market)</div>
-            <div>• Phoenix L2 Book: GET https://perp-api.phoenix.trade/v1/view/orderbook/{'{symbol}'}</div>
-            <div>• Jupiter Events: GET https://api.jup.ag/prediction/v1/events</div>
-            <div>• Jupiter L2 Book: GET https://api.jup.ag/prediction/v1/orderbook/{'{marketId}'}</div>
+            <div>• Phoenix Metadata: GET https://perp-api.phoenix.trade/<wbr />v1/<wbr />view/<wbr />markets</div>
+            <div>• Phoenix Live Stream: wss://perp-api.phoenix.trade/<wbr />v1/<wbr />ws (channel: market)</div>
+            <div>• Phoenix L2 Book: GET https://perp-api.phoenix.trade/<wbr />v1/<wbr />view/<wbr />orderbook/<wbr />{'{symbol}'}</div>
+            <div>• Jupiter Events: GET https://api.jup.ag/<wbr />prediction/<wbr />v1/<wbr />events</div>
+            <div>• Jupiter L2 Book: GET https://api.jup.ag/<wbr />prediction/<wbr />v1/<wbr />orderbook/<wbr />{'{marketId}'}</div>
           </div>
           <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)' }}>
             If a live endpoint fails or times out, the app displays the source as{' '}

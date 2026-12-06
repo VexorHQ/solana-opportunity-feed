@@ -9,7 +9,7 @@ interface SourceBannerProps {
 
 export function SourceBanner({ phoenixStatus, jupiterStatus }: SourceBannerProps) {
   const issues = [phoenixStatus, jupiterStatus].filter(
-    (s) => s.state === 'unavailable' || s.state === 'stale',
+    (s) => s.state === 'unavailable' || s.state === 'stale' || s.state === 'connecting',
   );
 
   if (issues.length === 0) return null;
@@ -23,13 +23,24 @@ export function SourceBanner({ phoenixStatus, jupiterStatus }: SourceBannerProps
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               {isUnavail ? <WifiOff size={16} /> : <AlertTriangle size={16} />}
               <div>
-                <strong>{src.label} {isUnavail ? 'unavailable' : 'showing cached snapshot'}</strong>
+                <strong>
+                  {src.label}{' '}
+                  {isUnavail
+                    ? 'unavailable'
+                    : src.state === 'connecting'
+                      ? 'loading'
+                      : 'showing cached snapshot'}
+                </strong>
                 {' — '}
                 <span>
-                  {src.errorMessage ??
-                    (isUnavail
-                      ? 'No live response received; no simulated data is shown.'
-                      : `Cached at ${formatUtcTime(src.lastUpdatedAt)}.`)}
+                  {src.state === 'connecting'
+                    ? src.expectedCount
+                      ? `${src.itemCount} of ${src.expectedCount} markets received so far; list is not complete yet.`
+                      : 'Waiting for the first complete response; list is not complete yet.'
+                    : (src.errorMessage ??
+                      (isUnavail
+                        ? 'No live response received; no simulated data is shown.'
+                        : `Cached at ${formatUtcTime(src.lastUpdatedAt)}.`))}
                 </span>
               </div>
             </div>

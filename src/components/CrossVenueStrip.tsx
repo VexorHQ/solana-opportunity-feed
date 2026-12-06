@@ -4,6 +4,7 @@ import { formatPrice, formatSignedPct } from '../lib/format';
 
 interface CrossVenueStripProps {
   pairs: SentimentPair[];
+  isLoading: boolean;
   onSelectItem: (item: OpportunityItem) => void;
   onOpenPairsTab: () => void;
 }
@@ -15,8 +16,20 @@ function alignmentClass(alignment: SentimentPair['alignment']): string {
   return 'badge badge-neutral';
 }
 
-export function CrossVenueStrip({ pairs, onSelectItem, onOpenPairsTab }: CrossVenueStripProps) {
-  if (pairs.length === 0) return null;
+export function CrossVenueStrip({ pairs, isLoading, onSelectItem, onOpenPairsTab }: CrossVenueStripProps) {
+  if (pairs.length === 0) {
+    if (!isLoading) return null;
+    return (
+      <section aria-label="Cross-venue sentiment comparison">
+        <div className="strip-header">
+          <div className="section-title">
+            <span>Cross-Venue Sentiment Snapshot</span>
+            <span className="section-note">Loading Phoenix and Jupiter markets…</span>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   const topPairs = pairs.slice(0, 4);
 
@@ -81,7 +94,7 @@ export function CrossVenueStrip({ pairs, onSelectItem, onOpenPairsTab }: CrossVe
                     <span className="pair-leg-tag">Yes</span>
                   </div>
                   <div className="pair-leg-sub" title={`${pred.title} — ${hm.title}`}>
-                    {hm.title}
+                    {pred.title} — {hm.title}
                   </div>
                 </div>
               </div>

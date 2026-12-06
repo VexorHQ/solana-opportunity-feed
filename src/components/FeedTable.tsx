@@ -31,6 +31,9 @@ interface FeedTableProps {
   onChangeSearchQuery: (q: string) => void;
   sortField: SortField;
   onChangeSortField: (s: SortField) => void;
+  /** True while either source is still in its initial load. */
+  isLoading: boolean;
+  onResetFilters: () => void;
   nowMs: number;
 }
 
@@ -125,6 +128,8 @@ export function FeedTable({
   onChangeSearchQuery,
   sortField,
   onChangeSortField,
+  isLoading,
+  onResetFilters,
   nowMs,
 }: FeedTableProps) {
   return (
@@ -217,8 +222,31 @@ export function FeedTable({
 
       <div className="feed-panel">
         {items.length === 0 ? (
-          <div style={{ padding: '36px 20px', textAlign: 'center', color: 'var(--text-muted)' }}>
-            No live opportunities match the current filters.
+          <div
+            className="feed-empty-state"
+            style={{ padding: '36px 20px', textAlign: 'center', color: 'var(--text-muted)' }}
+            role="status"
+          >
+            {isLoading ? (
+              <span>Loading live markets from Phoenix and Jupiter…</span>
+            ) : (
+              <>
+                <div>
+                  {watchlistOnly && watchlist.size === 0
+                    ? 'No saved markets yet. Star a market to add it to your watchlist.'
+                    : watchlistOnly
+                      ? 'None of your saved markets match the other filters.'
+                      : 'No live opportunities match the current filters.'}
+                </div>
+                <button
+                  type="button"
+                  className="btn-icon feed-empty-reset"
+                  onClick={onResetFilters}
+                >
+                  Reset filters
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <>
@@ -303,7 +331,7 @@ export function FeedTable({
                           </span>
                         </td>
 
-                        <td className="reason-cell">{item.score.reasons[0]}</td>
+                        <td className="reason-cell" title={item.score.reasons.join(' · ')}>{item.score.reasons[0]}</td>
 
                         <td>
                           <div

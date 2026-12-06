@@ -5,10 +5,11 @@ import { directionBadgeClass } from './FeedTable';
 
 interface SentimentPairsViewProps {
   pairs: SentimentPair[];
+  isLoading: boolean;
   onInspect: (item: OpportunityItem) => void;
 }
 
-export function SentimentPairsView({ pairs, onInspect }: SentimentPairsViewProps) {
+export function SentimentPairsView({ pairs, isLoading, onInspect }: SentimentPairsViewProps) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div className="breakdown-card" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -24,7 +25,9 @@ export function SentimentPairsView({ pairs, onInspect }: SentimentPairsViewProps
 
       {pairs.length === 0 ? (
         <div className="method-card" style={{ color: 'var(--text-muted)', textAlign: 'center' }}>
-          No overlapping Phoenix Perps and Jupiter Prediction assets are currently available.
+          {isLoading
+            ? 'Loading Phoenix and Jupiter markets to build sentiment pairs…'
+            : 'No overlapping Phoenix Perps and Jupiter Prediction assets are currently available.'}
         </div>
       ) : (
         <div className="pairs-grid">
@@ -113,12 +116,10 @@ export function SentimentPairsView({ pairs, onInspect }: SentimentPairsViewProps
                       </span>
                     </div>
                     <div
+                      className="pair-question"
                       style={{
                         fontSize: 11,
                         color: 'var(--text-secondary)',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
                       }}
                       title={`${pred.title} — ${hm.title}`}
                     >

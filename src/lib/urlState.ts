@@ -1,13 +1,33 @@
 import { ActiveView } from '../components/TopBar';
-import { VenueFilter } from '../components/FeedTable';
+import { RiskFilter, SortField, StrengthFilter, VenueFilter } from '../components/FeedTable';
 
 export interface AppUrlState {
   view: ActiveView;
   venue: VenueFilter;
   market: string | null;
+  query: string;
+  strength: StrengthFilter;
+  risk: RiskFilter;
+  sort: SortField;
+  savedOnly: boolean;
 }
 
+export const DEFAULT_URL_STATE: AppUrlState = {
+  view: 'feed',
+  venue: 'all',
+  market: null,
+  query: '',
+  strength: 'all',
+  risk: 'all',
+  sort: 'strength',
+  savedOnly: false,
+};
+
 const VALID_VENUES = new Set<VenueFilter>(['all', 'perp', 'prediction', 'paired']);
+const VALID_STRENGTHS = new Set<StrengthFilter>(['all', 'strong', 'moderate']);
+const VALID_RISKS = new Set<RiskFilter>(['all', 'Low', 'Medium', 'High']);
+const VALID_SORTS = new Set<SortField>(['strength', 'volume', 'risk', 'recent']);
+const STATE_PARAMS = ['view', 'venue', 'market', 'q', 'strength', 'risk', 'sort', 'saved'];
 
 function parseViewParam(raw: string | null): ActiveView {
   if (raw === 'sentiment' || raw === 'pairs') return 'pairs';
@@ -16,10 +36,19 @@ function parseViewParam(raw: string | null): ActiveView {
 }
 
 function parseVenueParam(raw: string | null): VenueFilter {
-  if (raw && VALID_VENUES.has(raw as VenueFilter)) {
-    return raw as VenueFilter;
-  }
-  return 'all';
+  return raw && VALID_VENUES.has(raw as VenueFilter) ? (raw as VenueFilter) : 'all';
+}
+
+function parseStrengthParam(raw: string | null): StrengthFilter {
+  return raw && VALID_STRENGTHS.has(raw as StrengthFilter) ? (raw as StrengthFilter) : 'all';
+}
+
+function parseRiskParam(raw: string | null): RiskFilter {
+  return raw && VALID_RISKS.has(raw as RiskFilter) ? (raw as RiskFilter) : 'all';
+}
+
+function parseSortParam(raw: string | null): SortField {
+  return raw && VALID_SORTS.has(raw as SortField) ? (raw as SortField) : 'strength';
 }
 
 function serializeViewParam(view: ActiveView): string | null {
@@ -29,13 +58,13 @@ function serializeViewParam(view: ActiveView): string | null {
 }
 
 /**
- * Parses view, venue filter, and selected market ID from URL query params
- * (with hash parameter fallback for static hosting compatibility).
+ * Parses the full deep-linkable UI state (view, venue, selected market,
+ * search query, strength/risk filters, sort, saved-only) from URL query
+ * params, with hash parameter fallback for static hosting compatibility.
  */
 export function parseUrlState(search: string, hash = ''): AppUrlState {
   const searchParams = new URLSearchParams(search);
-  const hasSearchState =
-    searchParams.has('view') || searchParams.has('venue') || searchParams.has('market');
+  const hasSearchState = STATE_PARAMS.some((key) => searchParams.has(key));
 
   let params = searchParams;
   if (!hasSearchState && hash.startsWith('#')) {
@@ -46,40 +75,42 @@ export function parseUrlState(search: string, hash = ''): AppUrlState {
   }
 
   const rawMarket = params.get('market')?.trim() ?? '';
+  const saved = params.get('saved');
 
   return {
     view: parseViewParam(params.get('view')),
     venue: parseVenueParam(params.get('venue')),
     market: rawMarket.length > 0 ? rawMarket : null,
+    query: params.get('q') ?? '',
+    strength: parseStrengthParam(params.get('strength')),
+    risk: parseRiskParam(params.get('risk')),
+    sort: parseSortParam(params.get('sort')),
+    savedOnly: saved === '1' || saved === 'true',
   };
 }
 
 /**
  * Builds a relative URL (pathname + search + hash) preserving subpath hosting
- * such as GitHub Pages while updating deep-linkable view/venue/market query params.
+ * such as GitHub Pages while updating the full deep-linkable UI state.
+ * Default values are omitted so plain links stay clean.
  */
 export function buildUrlFromState(currentHref: string, state: AppUrlState): string {
   const url = new URL(currentHref);
   const params = new URLSearchParams(url.search);
 
-  const viewParam = serializeViewParam(state.view);
-  if (viewParam) {
-    params.set('view', viewParam);
-  } else {
-    params.delete('view');
-  }
+  const setOrDelete = (key: string, value: string | null) => {
+    if (value) params.set(key, value);
+    else params.delete(key);
+  };
 
-  if (state.venue !== 'all') {
-    params.set('venue', state.venue);
-  } else {
-    params.delete('venue');
-  }
-
-  if (state.market) {
-    params.set('market', state.market);
-  } else {
-    params.delete('market');
-  }
+  setOrDelete('view', serializeViewParam(state.view));
+  setOrDelete('venue', state.venue !== 'all' ? state.venue : null);
+  setOrDelete('market', state.market);
+  setOrDelete('q', state.query.trim() ? state.query : null);
+  setOrDelete('strength', state.strength !== 'all' ? state.strength : null);
+  setOrDelete('risk', state.risk !== 'all' ? state.risk : null);
+  setOrDelete('sort', state.sort !== 'strength' ? state.sort : null);
+  setOrDelete('saved', state.savedOnly ? '1' : null);
 
   const qs = params.toString();
   url.search = qs ? `?${qs}` : '';

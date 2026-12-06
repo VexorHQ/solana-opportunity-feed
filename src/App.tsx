@@ -14,7 +14,7 @@ import { SourceBanner } from './components/SourceBanner';
 import { ActiveView, TopBar } from './components/TopBar';
 import { useOpportunityFeed } from './hooks/useOpportunityFeed';
 import { matchesSearchQuery } from './lib/search';
-import { AppUrlState, buildUrlFromState, parseUrlState } from './lib/urlState';
+import { AppUrlState, buildUrlFromState, DEFAULT_URL_STATE, parseUrlState } from './lib/urlState';
 import { OpportunityItem } from './types';
 
 function itemVolume24h(item: OpportunityItem): number {
@@ -29,6 +29,7 @@ export function App() {
     jupiterStatus,
     watchlist,
     toggleWatchlist,
+    allSourcesReady,
     refreshAll,
     isRefreshing,
     nowMs,
@@ -38,7 +39,7 @@ export function App() {
     () =>
       typeof window !== 'undefined'
         ? parseUrlState(window.location.search, window.location.hash)
-        : { view: 'feed', venue: 'all', market: null },
+        : DEFAULT_URL_STATE,
     [],
   );
 
@@ -48,11 +49,27 @@ export function App() {
   const pendingUrlMarketRef = useRef<string | null>(initialUrlState.market);
 
   const [venueFilter, setVenueFilter] = useState<VenueFilter>(initialUrlState.venue);
-  const [strengthFilter, setStrengthFilter] = useState<StrengthFilter>('all');
-  const [riskFilter, setRiskFilter] = useState<RiskFilter>('all');
-  const [watchlistOnly, setWatchlistOnly] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [sortField, setSortField] = useState<SortField>('strength');
+  const [strengthFilter, setStrengthFilter] = useState<StrengthFilter>(initialUrlState.strength);
+  const [riskFilter, setRiskFilter] = useState<RiskFilter>(initialUrlState.risk);
+  const [watchlistOnly, setWatchlistOnly] = useState(initialUrlState.savedOnly);
+  const [searchQuery, setSearchQuery] = useState(initialUrlState.query);
+  const [sortField, setSortField] = useState<SortField>(initialUrlState.sort);
+
+  // Full current UI state, for building deep links that preserve every filter.
+  const urlState = useCallback(
+    (overrides: Partial<AppUrlState> = {}): AppUrlState => ({
+      view: activeView,
+      venue: venueFilter,
+      market: selectedId,
+      query: searchQuery,
+      strength: strengthFilter,
+      risk: riskFilter,
+      sort: sortField,
+      savedOnly: watchlistOnly,
+      ...overrides,
+    }),
+    [activeView, venueFilter, selectedId, searchQuery, strengthFilter, riskFilter, sortField, watchlistOnly],
+  );
 
   const syncUrl = useCallback((next: AppUrlState, mode: 'push' | 'replace' = 'push') => {
     if (typeof window === 'undefined') return;
@@ -75,6 +92,11 @@ export function App() {
       setActiveView(next.view);
       setVenueFilter(next.venue);
       setSelectedId(next.market);
+      setSearchQuery(next.query);
+      setStrengthFilter(next.strength);
+      setRiskFilter(next.risk);
+      setSortField(next.sort);
+      setWatchlistOnly(next.savedOnly);
     };
 
     window.addEventListener('popstate', onPopState);
@@ -126,16 +148,10 @@ export function App() {
     watchlist,
   ]);
 
-  const isSelectedSourceConnecting = useMemo(() => {
-    if (!selectedId) return false;
-    if (selectedId.startsWith('phoenix:')) return phoenixStatus.state === 'connecting';
-    if (selectedId.startsWith('jupiter:')) return jupiterStatus.state === 'connecting';
-    return phoenixStatus.state === 'connecting' || jupiterStatus.state === 'connecting';
-  }, [selectedId, phoenixStatus.state, jupiterStatus.state]);
-
   // Auto-select top signal on wide desktop screens once initial live data arrives
   useEffect(() => {
     if (
+      allSourcesReady &&
       !hasAutoSelected &&
       activeView === 'feed' &&
       selectedId === null &&
@@ -146,13 +162,16 @@ export function App() {
       const firstId = filteredItems[0].id;
       setSelectedId(firstId);
       setHasAutoSelected(true);
-      syncUrl({ view: activeView, venue: venueFilter, market: firstId }, 'replace');
+      syncUrl(urlState({ market: firstId }), 'replace');
     }
-  }, [activeView, filteredItems, hasAutoSelected, selectedId, syncUrl, venueFilter]);
+  }, [activeView, allSourcesReady, filteredItems, hasAutoSelected, selectedId, syncUrl, urlState]);
 
-  // Keep inspector synchronized with active filters/search so it never shows stale out-of-filter data
+  // Keep inspector synchronized with active filters/search so it never shows
+  // stale out-of-filter data. Validation is deferred until both sources have
+  // settled: during partial loading a deep-linked market may simply not have
+  // arrived yet, and clearing it then destroyed ?market=... links on reload.
   useEffect(() => {
-    if (selectedId === null) return;
+    if (selectedId === null || !allSourcesReady) return;
 
     if (activeView === 'feed') {
       const stillVisible = filteredItems.some((it) => it.id === selectedId);
@@ -163,14 +182,10 @@ export function App() {
         return;
       }
 
-      if (pendingUrlMarketRef.current === selectedId && isSelectedSourceConnecting) {
-        return;
-      }
-
       pendingUrlMarketRef.current = null;
       const fallbackId = filteredItems.length > 0 ? filteredItems[0].id : null;
       setSelectedId(fallbackId);
-      syncUrl({ view: activeView, venue: venueFilter, market: fallbackId }, 'replace');
+      syncUrl(urlState({ market: fallbackId }), 'replace');
       return;
     }
 
@@ -185,41 +200,24 @@ export function App() {
         return;
       }
 
-      const sourcesStillConnecting =
-        phoenixStatus.state === 'connecting' || jupiterStatus.state === 'connecting';
-      if (pendingUrlMarketRef.current === selectedId && sourcesStillConnecting) {
-        return;
-      }
-
       pendingUrlMarketRef.current = null;
       setSelectedId(null);
-      syncUrl({ view: activeView, venue: venueFilter, market: null }, 'replace');
+      syncUrl(urlState({ market: null }), 'replace');
     }
-  }, [
-    activeView,
-    filteredItems,
-    isSelectedSourceConnecting,
-    jupiterStatus.state,
-    pairs,
-    phoenixStatus.state,
-    selectedId,
-    syncUrl,
-    venueFilter,
-  ]);
+  }, [activeView, allSourcesReady, filteredItems, pairs, selectedId, syncUrl, urlState]);
 
   const selectedItem = useMemo(() => {
-    if (!selectedId) return null;
-    if (activeView === 'feed') {
-      return filteredItems.find((it) => it.id === selectedId) ?? null;
-    }
-    if (activeView === 'pairs') {
-      const inPairs = pairs.some(
-        (p) => p.perpItem.id === selectedId || p.predictionItem.id === selectedId,
-      );
-      return inPairs ? (items.find((it) => it.id === selectedId) ?? null) : null;
+    if (!selectedId || activeView === 'methodology') return null;
+    const inFeed = filteredItems.find((it) => it.id === selectedId);
+    if (inFeed) return inFeed;
+    // Before both sources settle (or in the pairs view before pairing is
+    // built), show the selected market itself rather than an empty
+    // inspector; the sync effect above revalidates once data is complete.
+    if (!allSourcesReady || activeView === 'pairs') {
+      return items.find((it) => it.id === selectedId) ?? null;
     }
     return null;
-  }, [activeView, filteredItems, items, pairs, selectedId]);
+  }, [activeView, allSourcesReady, filteredItems, items, selectedId]);
 
   const pairedCounterpart = useMemo(() => {
     if (!selectedItem) return null;
@@ -235,33 +233,61 @@ export function App() {
       setSelectedId(null);
     }
     setActiveView(nextView);
-    syncUrl({ view: nextView, venue: venueFilter, market: nextMarket }, 'push');
+    syncUrl(urlState({ view: nextView, market: nextMarket }), 'push');
   };
 
   const handleChangeVenueFilter = (nextVenue: VenueFilter) => {
-    pendingUrlMarketRef.current = null;
     setVenueFilter(nextVenue);
-    syncUrl({ view: activeView, venue: nextVenue, market: selectedId }, 'push');
+    syncUrl(urlState({ venue: nextVenue }), 'push');
   };
 
   const handleChangeStrengthFilter = (nextStrength: StrengthFilter) => {
-    pendingUrlMarketRef.current = null;
     setStrengthFilter(nextStrength);
+    syncUrl(urlState({ strength: nextStrength }), 'push');
   };
 
   const handleChangeRiskFilter = (nextRisk: RiskFilter) => {
-    pendingUrlMarketRef.current = null;
     setRiskFilter(nextRisk);
+    syncUrl(urlState({ risk: nextRisk }), 'push');
   };
 
   const handleToggleWatchlistOnly = () => {
-    pendingUrlMarketRef.current = null;
-    setWatchlistOnly((w) => !w);
+    const next = !watchlistOnly;
+    setWatchlistOnly(next);
+    syncUrl(urlState({ savedOnly: next }), 'push');
   };
 
   const handleChangeSearchQuery = (nextQuery: string) => {
-    pendingUrlMarketRef.current = null;
+    // Typing must not close the inspector or drop ?market=...; the sync
+    // effect revalidates the selection once data is ready and the market
+    // genuinely falls outside the search. Replace (not push) per keystroke.
     setSearchQuery(nextQuery);
+    syncUrl(urlState({ query: nextQuery }), 'replace');
+  };
+
+  const handleChangeSortField = (nextSort: SortField) => {
+    setSortField(nextSort);
+    syncUrl(urlState({ sort: nextSort }), 'push');
+  };
+
+  const handleResetFilters = () => {
+    setVenueFilter('all');
+    setStrengthFilter('all');
+    setRiskFilter('all');
+    setWatchlistOnly(false);
+    setSearchQuery('');
+    setSortField('strength');
+    syncUrl(
+      urlState({
+        venue: 'all',
+        query: '',
+        strength: 'all',
+        risk: 'all',
+        sort: 'strength',
+        savedOnly: false,
+      }),
+      'push',
+    );
   };
 
   const handleSelectItem = (item: OpportunityItem) => {
@@ -270,42 +296,46 @@ export function App() {
     const nextView = activeView === 'methodology' ? 'feed' : activeView;
     if (nextView !== activeView) setActiveView(nextView);
 
-    let nextVenue = venueFilter;
+    const overrides: Partial<AppUrlState> = { view: nextView, market: item.id };
     if (nextView === 'feed') {
       if (
         (venueFilter === 'perp' && item.marketType !== 'perp') ||
         (venueFilter === 'prediction' && item.marketType !== 'prediction') ||
         (venueFilter === 'paired' && !pairedAssets.has(item.assetTag))
       ) {
-        nextVenue = 'all';
+        overrides.venue = 'all';
         setVenueFilter('all');
       }
       if (
         (strengthFilter === 'strong' && item.score.strength < 65) ||
         (strengthFilter === 'moderate' && item.score.strength < 40)
       ) {
+        overrides.strength = 'all';
         setStrengthFilter('all');
       }
       if (riskFilter !== 'all' && item.score.risk !== riskFilter) {
+        overrides.risk = 'all';
         setRiskFilter('all');
       }
       if (watchlistOnly && !watchlist.has(item.id)) {
+        overrides.savedOnly = false;
         setWatchlistOnly(false);
       }
       if (searchQuery.trim() && !matchesSearchQuery(item, searchQuery)) {
+        overrides.query = '';
         setSearchQuery('');
       }
     }
 
     setSelectedId(item.id);
-    syncUrl({ view: nextView, venue: nextVenue, market: item.id }, 'push');
+    syncUrl(urlState(overrides), 'push');
   };
 
   const handleCloseInspector = () => {
     pendingUrlMarketRef.current = null;
     setHasAutoSelected(true);
     setSelectedId(null);
-    syncUrl({ view: activeView, venue: venueFilter, market: null }, 'push');
+    syncUrl(urlState({ market: null }), 'push');
   };
 
   return (
@@ -316,6 +346,7 @@ export function App() {
         phoenixStatus={phoenixStatus}
         jupiterStatus={jupiterStatus}
         pairCount={pairs.length}
+        pairsReady={allSourcesReady}
         onRefresh={refreshAll}
         isRefreshing={isRefreshing}
         nowMs={nowMs}
@@ -328,6 +359,7 @@ export function App() {
           <>
             <CrossVenueStrip
               pairs={pairs}
+              isLoading={!allSourcesReady}
               onSelectItem={handleSelectItem}
               onOpenPairsTab={() => handleChangeView('pairs')}
             />
@@ -351,7 +383,9 @@ export function App() {
                 searchQuery={searchQuery}
                 onChangeSearchQuery={handleChangeSearchQuery}
                 sortField={sortField}
-                onChangeSortField={setSortField}
+                onChangeSortField={handleChangeSortField}
+                isLoading={!allSourcesReady}
+                onResetFilters={handleResetFilters}
                 nowMs={nowMs}
               />
 
@@ -376,7 +410,7 @@ export function App() {
 
         {activeView === 'pairs' && (
           <div className={`workspace-grid ${selectedItem ? 'with-inspector' : ''}`}>
-            <SentimentPairsView pairs={pairs} onInspect={handleSelectItem} />
+            <SentimentPairsView pairs={pairs} isLoading={!allSourcesReady} onInspect={handleSelectItem} />
 
             {selectedItem && (
               <div className="inspector-overlay" onClick={handleCloseInspector}>

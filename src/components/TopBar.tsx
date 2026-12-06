@@ -10,6 +10,8 @@ interface TopBarProps {
   phoenixStatus: SourceStatus;
   jupiterStatus: SourceStatus;
   pairCount: number;
+  /** False while sources are still loading; pair count is not final yet. */
+  pairsReady: boolean;
   onRefresh: () => void;
   isRefreshing: boolean;
   nowMs: number;
@@ -36,7 +38,11 @@ function StatusPill({ status, nowMs }: { status: SourceStatus; nowMs: number }) 
       <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{status.label}</span>
       <span className="mono" style={{ fontSize: 11 }}>
         {stateLabel}
-        {status.itemCount > 0 ? ` · ${status.itemCount}` : ''}
+        {status.itemCount > 0
+          ? status.state === 'connecting' && status.expectedCount
+            ? ` · ${status.itemCount}/${status.expectedCount}`
+            : ` · ${status.itemCount}`
+          : ''}
       </span>
       <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
         {age}
@@ -51,6 +57,7 @@ export function TopBar({
   phoenixStatus,
   jupiterStatus,
   pairCount,
+  pairsReady,
   onRefresh,
   isRefreshing,
   nowMs,
@@ -84,7 +91,7 @@ export function TopBar({
           <GitCompare size={14} />
           Sentiment Pairs
           <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-            ({pairCount})
+            ({pairsReady ? pairCount : '…'})
           </span>
         </button>
         <button
