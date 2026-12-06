@@ -13,6 +13,10 @@ export function MethodologyView() {
             <div>• Phoenix Live Stream: wss://perp-api.phoenix.trade/<wbr />v1/<wbr />ws (channel: market)</div>
             <div>• Phoenix L2 Book: GET https://perp-api.phoenix.trade/<wbr />v1/<wbr />view/<wbr />orderbook/<wbr />{'{symbol}'}</div>
             <div>• Jupiter Events: GET https://api.jup.ag/<wbr />prediction/<wbr />v1/<wbr />events</div>
+            <div>• Velocity Perps: GET https://data.velocity.exchange/<wbr />stats/<wbr />markets (no CORS header; may show unavailable in-browser)</div>
+            <div>• Raydium Pools: GET https://api-v3.raydium.io/<wbr />pools/<wbr />info/<wbr />list (top by 24h volume)</div>
+            <div>• Meteora DLMM Pools: GET https://dlmm.datapi.meteora.ag/<wbr />pools (top by 24h volume)</div>
+            <div>• Meteora DAMM v2 Pools: GET https://damm-v2.datapi.meteora.ag/<wbr />pools (top by 24h volume)</div>
             <div>• Jupiter L2 Book: GET https://api.jup.ag/<wbr />prediction/<wbr />v1/<wbr />orderbook/<wbr />{'{marketId}'}</div>
             <div>• Solana Spot: GET https://api.dexscreener.com/<wbr />tokens/<wbr />v1/<wbr />solana/<wbr />{'{mint}'} (deepest pair per token)</div>
           </div>

@@ -63,6 +63,11 @@ app. The feed finds and explains the opportunity; the venue executes it.
 - Honest stale/unavailable source handling with cached last-valid snapshots.
 - Solana spot context from the public DexScreener API (deepest Solana pair
   for SOL/JUP/ETH/BONK/PYTH/RAY: price, 24h change, liquidity, volume).
+- More Solana markets: Velocity perps compared against Phoenix (mark, 24h
+  funding, long/short open interest) and top pools by 24h volume from
+  Raydium, Meteora DLMM, and Meteora DAMM v2, each with honest
+  live/stale/unavailable status. Velocity's Data API sends no CORS header,
+  so its panel may report unavailable in-browser rather than invent figures.
 - Phoenix funding/open-interest heatmap (funding extremes, largest OI,
   mark/oracle deviation, crowded long/short counts).
 - Position risk calculator (notional, size, stop, risk %, simplified

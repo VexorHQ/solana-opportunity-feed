@@ -14,6 +14,8 @@ import { MethodologyView } from './components/MethodologyView';
 import { SentimentPairsView } from './components/SentimentPairsView';
 import { SourceBanner } from './components/SourceBanner';
 import { TraderTools } from './components/TraderTools';
+import { ExtraMarkets } from './components/ExtraMarkets';
+import { useExtraMarkets } from './hooks/useExtraMarkets';
 import { useSpotContext } from './hooks/useSpotContext';
 import { ActiveView, TopBar } from './components/TopBar';
 import { useOpportunityFeed } from './hooks/useOpportunityFeed';
@@ -45,6 +47,7 @@ export function App() {
     nowMs,
   } = useOpportunityFeed();
   const spotContext = useSpotContext();
+  const extraMarkets = useExtraMarkets();
 
   const initialUrlState = useMemo<AppUrlState>(
     () =>
@@ -473,6 +476,8 @@ export function App() {
               onSelectItem={handleSelectItem}
               nowMs={nowMs}
             />
+
+            <ExtraMarkets items={items} extra={extraMarkets} nowMs={nowMs} />
 
             <div className={`workspace-grid ${selectedItem ? 'with-inspector' : ''}`}>
               <FeedTable
