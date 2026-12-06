@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ExternalLink, Link2, Rows3, Search, Star } from 'lucide-react';
+import { Check, ExternalLink, Link2, RotateCcw, Rows3, Search, Star } from 'lucide-react';
 import { OpportunityItem, RiskLevel } from '../types';
 import {
   formatPrice,
@@ -15,10 +15,20 @@ import {
   sparklinePoints,
 } from '../lib/traderTools';
 
-export type VenueFilter = 'all' | 'perp' | 'prediction' | 'paired';
-export type StrengthFilter = 'all' | 'strong' | 'moderate';
-export type RiskFilter = 'all' | RiskLevel;
-export type SortField = 'strength' | 'volume' | 'risk' | 'recent';
+import {
+  activeFilterPresets,
+  FILTER_PRESETS,
+  FilterPresetId,
+  hasActiveFeedFilters,
+  isQuickAssetActive,
+  QUICK_ASSETS,
+  RiskFilter,
+  SortField,
+  StrengthFilter,
+  VenueFilter,
+} from '../lib/filterPresets';
+
+export type { RiskFilter, SortField, StrengthFilter, VenueFilter };
 export type DensityMode = 'comfortable' | 'compact';
 
 interface FeedTableProps {
@@ -46,6 +56,10 @@ interface FeedTableProps {
   onChangeMinLiquidity: (v: number) => void;
   minVolumeUsd: number;
   onChangeMinVolume: (v: number) => void;
+  fundingExtremeOnly: boolean;
+  expirySoonOnly: boolean;
+  onApplyPreset: (preset: FilterPresetId) => void;
+  onSelectAsset: (asset: string) => void;
   onCopyLink: () => Promise<boolean>;
   sessionHistory: SessionHistory;
   /** True while either source is still in its initial load. */
@@ -195,6 +209,10 @@ export function FeedTable({
   onChangeMinLiquidity,
   minVolumeUsd,
   onChangeMinVolume,
+  fundingExtremeOnly,
+  expirySoonOnly,
+  onApplyPreset,
+  onSelectAsset,
   onCopyLink,
   sessionHistory,
   isLoading,
@@ -209,8 +227,84 @@ export function FeedTable({
       setTimeout(() => setCopied(false), 2000);
     }
   };
+  const filterState = {
+    venue: venueFilter,
+    strength: strengthFilter,
+    risk: riskFilter,
+    savedOnly: watchlistOnly,
+    query: searchQuery,
+    minLiquidityUsd,
+    minVolumeUsd,
+    fundingExtremeOnly,
+    expirySoonOnly,
+    sort: sortField,
+  };
+  const activePresets = new Set(activeFilterPresets(filterState));
+  const filtersActive = hasActiveFeedFilters(filterState);
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="quick-filters" aria-label="Filter cepat">
+        <div className="quick-filter-row" role="group" aria-label="Preset filter">
+          <span className="quick-filter-label">Preset</span>
+          {FILTER_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              className={`filter-chip ${activePresets.has(preset.id) ? 'active' : ''}`}
+              aria-pressed={activePresets.has(preset.id)}
+              title={preset.description}
+              onClick={() => onApplyPreset(preset.id)}
+            >
+              {preset.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="filter-chip filter-chip-reset"
+            disabled={!filtersActive}
+            onClick={onResetFilters}
+            title="Hapus semua filter dan kembali ke Semua"
+          >
+            <RotateCcw size={13} /> Reset filter
+          </button>
+        </div>
+        <div className="quick-filter-row" role="group" aria-label="Aset dan sumber cepat">
+          <span className="quick-filter-label">Aset</span>
+          {QUICK_ASSETS.map((asset) => (
+            <button
+              key={asset}
+              type="button"
+              className={`filter-chip ${isQuickAssetActive(searchQuery, asset) ? 'active' : ''}`}
+              aria-pressed={isQuickAssetActive(searchQuery, asset)}
+              title={`Filter aset ${asset}; klik lagi untuk menghapus`}
+              onClick={() => onSelectAsset(asset)}
+            >
+              {asset}
+            </button>
+          ))}
+          <span className="quick-filter-label quick-filter-label-source">Sumber</span>
+          {(
+            [
+              ['all', 'Semua sumber'],
+              ['perp', 'Phoenix'],
+              ['prediction', 'Jupiter'],
+              ['paired', 'Paired'],
+            ] as const
+          ).map(([val, label]) => (
+            <button
+              key={val}
+              type="button"
+              className={`filter-chip ${venueFilter === val ? 'active' : ''}`}
+              aria-pressed={venueFilter === val}
+              onClick={() => onChangeVenueFilter(val)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="filter-bar">
         <div className="filter-group">
           <div className="segmented" role="group" aria-label="Filter by market venue">
@@ -320,6 +414,8 @@ export function FeedTable({
             <option value="volume">Sort: 24h Volume</option>
             <option value="risk">Sort: Lowest Risk</option>
             <option value="recent">Sort: Freshness</option>
+            <option value="funding">Sort: Funding Extreme</option>
+            <option value="expiry">Sort: Expiry Soonest</option>
           </select>
 
           <button

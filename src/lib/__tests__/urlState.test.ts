@@ -107,3 +107,35 @@ describe('density and liquidity/volume URL state', () => {
     expect(parseUrlState(url.slice(url.indexOf('?')))).toEqual(state);
   });
 });
+
+describe('preset filter URL state', () => {
+  it('parses funding/expiry preset filters and their sorts', () => {
+    expect(parseUrlState('?venue=perp&funding=extreme&sort=funding&q=SOL')).toEqual({
+      ...DEFAULT_URL_STATE,
+      venue: 'perp',
+      query: 'SOL',
+      sort: 'funding',
+      fundingExtremeOnly: true,
+    });
+    expect(parseUrlState('?venue=prediction&expiry=soon&sort=expiry')).toEqual({
+      ...DEFAULT_URL_STATE,
+      venue: 'prediction',
+      sort: 'expiry',
+      expirySoonOnly: true,
+    });
+    expect(parseUrlState('?funding=high&expiry=later')).toEqual(DEFAULT_URL_STATE);
+  });
+
+  it('round-trips preset filters through build + parse', () => {
+    const state = {
+      ...DEFAULT_URL_STATE,
+      venue: 'perp' as const,
+      query: 'BONK',
+      sort: 'funding' as const,
+      fundingExtremeOnly: true,
+    };
+    const url = buildUrlFromState('https://user.github.io/solana-opportunity-feed/', state);
+    expect(url).toContain('funding=extreme');
+    expect(parseUrlState(url.slice(url.indexOf('?')))).toEqual(state);
+  });
+});

@@ -1,5 +1,6 @@
 import { ActiveView } from '../components/TopBar';
-import { DensityMode, RiskFilter, SortField, StrengthFilter, VenueFilter } from '../components/FeedTable';
+import { DensityMode } from '../components/FeedTable';
+import { RiskFilter, SortField, StrengthFilter, VenueFilter } from './filterPresets';
 import { MIN_LIQUIDITY_OPTIONS, MIN_VOLUME_OPTIONS } from './traderTools';
 
 export interface AppUrlState {
@@ -14,6 +15,8 @@ export interface AppUrlState {
   density: DensityMode;
   minLiquidityUsd: number;
   minVolumeUsd: number;
+  fundingExtremeOnly: boolean;
+  expirySoonOnly: boolean;
 }
 
 export const DEFAULT_URL_STATE: AppUrlState = {
@@ -28,13 +31,15 @@ export const DEFAULT_URL_STATE: AppUrlState = {
   density: 'comfortable',
   minLiquidityUsd: 0,
   minVolumeUsd: 0,
+  fundingExtremeOnly: false,
+  expirySoonOnly: false,
 };
 
 const VALID_VENUES = new Set<VenueFilter>(['all', 'perp', 'prediction', 'paired']);
 const VALID_STRENGTHS = new Set<StrengthFilter>(['all', 'strong', 'moderate']);
 const VALID_RISKS = new Set<RiskFilter>(['all', 'Low', 'Medium', 'High']);
-const VALID_SORTS = new Set<SortField>(['strength', 'volume', 'risk', 'recent']);
-const STATE_PARAMS = ['view', 'venue', 'market', 'q', 'strength', 'risk', 'sort', 'saved', 'density', 'minLiq', 'minVol'];
+const VALID_SORTS = new Set<SortField>(['strength', 'volume', 'risk', 'recent', 'funding', 'expiry']);
+const STATE_PARAMS = ['view', 'venue', 'market', 'q', 'strength', 'risk', 'sort', 'saved', 'density', 'minLiq', 'minVol', 'funding', 'expiry'];
 
 function parseViewParam(raw: string | null): ActiveView {
   if (raw === 'sentiment' || raw === 'pairs') return 'pairs';
@@ -101,6 +106,8 @@ export function parseUrlState(search: string, hash = ''): AppUrlState {
     density: params.get('density') === 'compact' ? 'compact' : 'comfortable',
     minLiquidityUsd: parseThresholdParam(params.get('minLiq'), MIN_LIQUIDITY_OPTIONS),
     minVolumeUsd: parseThresholdParam(params.get('minVol'), MIN_VOLUME_OPTIONS),
+    fundingExtremeOnly: params.get('funding') === 'extreme',
+    expirySoonOnly: params.get('expiry') === 'soon',
   };
 }
 
@@ -129,6 +136,8 @@ export function buildUrlFromState(currentHref: string, state: AppUrlState): stri
   setOrDelete('density', state.density === 'compact' ? 'compact' : null);
   setOrDelete('minLiq', state.minLiquidityUsd > 0 ? String(state.minLiquidityUsd) : null);
   setOrDelete('minVol', state.minVolumeUsd > 0 ? String(state.minVolumeUsd) : null);
+  setOrDelete('funding', state.fundingExtremeOnly ? 'extreme' : null);
+  setOrDelete('expiry', state.expirySoonOnly ? 'soon' : null);
 
   const qs = params.toString();
   url.search = qs ? `?${qs}` : '';

@@ -95,6 +95,7 @@ Overlapping assets (`BTC`, `ETH`, `SOL`, `XRP`, `DOGE`, `HYPE`, `NVDA`, `GOLD`) 
 - **Prediction expiry calendar:** soonest Jupiter close times from the verified `metadata.closeTime` (ISO) / sub-market `closeTime` (epoch seconds) fields; past or unknown close times are excluded, never estimated.
 - **Watchlist summary:** saved count, average strength, strongest saved market, average page-open move.
 - **Copy link:** copies the current view/filter/detail URL state for sharing.
+- **One-click filter presets:** Semua, Peluang kuat (strength ≥65), Risiko rendah, Likuid (liquidity proxy + 24h volume ≥$100k), Funding ekstrem (Phoenix funding APR ≥30 points from the +10.95% baseline), Expiry dekat (Jupiter close time within 7 days, soonest first), and Watchlist — plus SOL/BTC/ETH/JUP/BONK asset chips, Phoenix/Jupiter/Paired source chips, a clear Reset filter button, active-state highlighting, and horizontally scrollable chip rows on mobile. Presets change the real filters and URL state (`funding=extreme`, `expiry=soon`, preset sorts) and compose with the asset chips.
 - **Compact density mode** for monitoring many markets, plus **minimum liquidity-proxy** (perp open interest / prediction total volume) and **minimum 24h volume** filters — all reflected in the URL.
 - **Selected-market risk panel:** funding, mark/oracle deviation, liquidity proxy, volume, and crowded/thin/stale warnings for the inspected market.
 

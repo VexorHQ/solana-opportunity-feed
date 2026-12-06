@@ -23,9 +23,18 @@ import { matchesSearchQuery } from './lib/search';
 import {
   appendSessionPoint,
   passesLiquidityVolume,
+  predictionCloseAtMs,
   SessionHistory,
   sessionPointFor,
 } from './lib/traderTools';
+import {
+  applyFilterPreset,
+  FilterPresetId,
+  fundingDeviationAprPct,
+  isExpirySoon,
+  isExtremeFunding,
+  toggleQuickAssetQuery,
+} from './lib/filterPresets';
 import { AppUrlState, buildUrlFromState, DEFAULT_URL_STATE, parseUrlState } from './lib/urlState';
 import { OpportunityItem } from './types';
 
@@ -76,6 +85,8 @@ export function App() {
   const [density, setDensity] = useState<DensityMode>(initialUrlState.density);
   const [minLiquidityUsd, setMinLiquidityUsd] = useState(initialUrlState.minLiquidityUsd);
   const [minVolumeUsd, setMinVolumeUsd] = useState(initialUrlState.minVolumeUsd);
+  const [fundingExtremeOnly, setFundingExtremeOnly] = useState(initialUrlState.fundingExtremeOnly);
+  const [expirySoonOnly, setExpirySoonOnly] = useState(initialUrlState.expirySoonOnly);
   const [sessionHistory, setSessionHistory] = useState<SessionHistory>({});
 
   // Record page-open session samples (throttled/capped in appendSessionPoint).
@@ -113,9 +124,11 @@ export function App() {
       density,
       minLiquidityUsd,
       minVolumeUsd,
+      fundingExtremeOnly,
+      expirySoonOnly,
       ...overrides,
     }),
-    [activeView, venueFilter, selectedId, searchQuery, strengthFilter, riskFilter, sortField, watchlistOnly, density, minLiquidityUsd, minVolumeUsd],
+    [activeView, venueFilter, selectedId, searchQuery, strengthFilter, riskFilter, sortField, watchlistOnly, density, minLiquidityUsd, minVolumeUsd, fundingExtremeOnly, expirySoonOnly],
   );
 
   const syncUrl = useCallback((next: AppUrlState, mode: 'push' | 'replace' = 'push') => {
@@ -148,6 +161,8 @@ export function App() {
       setDensity(next.density);
       setMinLiquidityUsd(next.minLiquidityUsd);
       setMinVolumeUsd(next.minVolumeUsd);
+      setFundingExtremeOnly(next.fundingExtremeOnly);
+      setExpirySoonOnly(next.expirySoonOnly);
     };
 
     window.addEventListener('popstate', onPopState);
@@ -169,6 +184,8 @@ export function App() {
       if (watchlistOnly && !watchlist.has(item.id)) return false;
 
       if (!passesLiquidityVolume(item, minLiquidityUsd, minVolumeUsd)) return false;
+      if (fundingExtremeOnly && !isExtremeFunding(item)) return false;
+      if (expirySoonOnly && !isExpirySoon(item, nowMs)) return false;
       if (!matchesSearchQuery(item, searchQuery)) return false;
 
       return true;
@@ -186,6 +203,21 @@ export function App() {
         if (a.score.riskScore !== b.score.riskScore) return a.score.riskScore - b.score.riskScore;
         return b.score.strength - a.score.strength;
       }
+      if (sortField === 'funding') {
+        const deviationA = Math.abs(fundingDeviationAprPct(a) ?? -1);
+        const deviationB = Math.abs(fundingDeviationAprPct(b) ?? -1);
+        if (deviationB !== deviationA) return deviationB - deviationA;
+        return b.score.strength - a.score.strength;
+      }
+      if (sortField === 'expiry') {
+        const closeA = predictionCloseAtMs(a);
+        const closeB = predictionCloseAtMs(b);
+        if (closeA === null && closeB === null) return b.score.strength - a.score.strength;
+        if (closeA === null) return 1;
+        if (closeB === null) return -1;
+        if (closeA !== closeB) return closeA - closeB;
+        return b.score.strength - a.score.strength;
+      }
       return b.capturedAt - a.capturedAt;
     });
   }, [
@@ -200,6 +232,9 @@ export function App() {
     watchlist,
     minLiquidityUsd,
     minVolumeUsd,
+    fundingExtremeOnly,
+    expirySoonOnly,
+    nowMs,
   ]);
 
   // Auto-select top signal on wide desktop screens once initial live data arrives
@@ -301,7 +336,55 @@ export function App() {
   const handleChangeVenueFilter = (nextVenue: VenueFilter) => {
     setPinnedSelectedId(null);
     setVenueFilter(nextVenue);
-    syncUrl(urlState({ venue: nextVenue }), 'push');
+    const nextFundingExtremeOnly = nextVenue === 'prediction' ? false : fundingExtremeOnly;
+    const nextExpirySoonOnly = nextVenue === 'perp' ? false : expirySoonOnly;
+    setFundingExtremeOnly(nextFundingExtremeOnly);
+    setExpirySoonOnly(nextExpirySoonOnly);
+    syncUrl(
+      urlState({
+        venue: nextVenue,
+        fundingExtremeOnly: nextFundingExtremeOnly,
+        expirySoonOnly: nextExpirySoonOnly,
+      }),
+      'push',
+    );
+  };
+
+  const handleApplyPreset = (presetId: FilterPresetId) => {
+    const next = applyFilterPreset(
+      {
+        venue: venueFilter,
+        strength: strengthFilter,
+        risk: riskFilter,
+        savedOnly: watchlistOnly,
+        query: searchQuery,
+        minLiquidityUsd,
+        minVolumeUsd,
+        fundingExtremeOnly,
+        expirySoonOnly,
+        sort: sortField,
+      },
+      presetId,
+    );
+    setPinnedSelectedId(null);
+    setVenueFilter(next.venue);
+    setStrengthFilter(next.strength);
+    setRiskFilter(next.risk);
+    setWatchlistOnly(next.savedOnly);
+    setSearchQuery(next.query);
+    setMinLiquidityUsd(next.minLiquidityUsd);
+    setMinVolumeUsd(next.minVolumeUsd);
+    setFundingExtremeOnly(next.fundingExtremeOnly);
+    setExpirySoonOnly(next.expirySoonOnly);
+    setSortField(next.sort);
+    syncUrl(urlState(next), 'push');
+  };
+
+  const handleSelectAsset = (asset: string) => {
+    const nextQuery = toggleQuickAssetQuery(searchQuery, asset);
+    setPinnedSelectedId(null);
+    setSearchQuery(nextQuery);
+    syncUrl(urlState({ query: nextQuery }), 'push');
   };
 
   const handleChangeStrengthFilter = (nextStrength: StrengthFilter) => {
@@ -375,6 +458,8 @@ export function App() {
     setSortField('strength');
     setMinLiquidityUsd(0);
     setMinVolumeUsd(0);
+    setFundingExtremeOnly(false);
+    setExpirySoonOnly(false);
     syncUrl(
       urlState({
         venue: 'all',
@@ -385,6 +470,8 @@ export function App() {
         savedOnly: false,
         minLiquidityUsd: 0,
         minVolumeUsd: 0,
+        fundingExtremeOnly: false,
+        expirySoonOnly: false,
       }),
       'push',
     );
@@ -505,6 +592,10 @@ export function App() {
                 onChangeMinLiquidity={handleChangeMinLiquidity}
                 minVolumeUsd={minVolumeUsd}
                 onChangeMinVolume={handleChangeMinVolume}
+                fundingExtremeOnly={fundingExtremeOnly}
+                expirySoonOnly={expirySoonOnly}
+                onApplyPreset={handleApplyPreset}
+                onSelectAsset={handleSelectAsset}
                 onCopyLink={handleCopyLink}
                 sessionHistory={sessionHistory}
                 isLoading={!allSourcesReady}

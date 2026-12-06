@@ -55,8 +55,11 @@ app. The feed finds and explains the opportunity; the venue executes it.
 - Live Jupiter prediction ingestion (events, sub-markets, orderbook).
 - Deterministic scoring formulas for perps and prediction markets with
   auditable components; unit tests covering scoring, normalization, search, URL state, and trader tools.
-- Ranked feed with venue/strength/risk filters, search, watchlist, and
-  responsive desktop/mobile layouts.
+- Ranked feed with one-click presets (Semua, Peluang kuat, Risiko rendah,
+  Likuid, Funding ekstrem, Expiry dekat, Watchlist), SOL/BTC/ETH/JUP/BONK
+  asset chips, Phoenix/Jupiter/Paired source chips, clear reset, venue/
+  strength/risk filters, search, watchlist, URL-synced filter state, and
+  responsive desktop/mobile layouts with scrollable chip rows.
 - Market detail panel with metrics, orderbook snapshot, and score audit.
 - Cross-venue sentiment pairs view with non-equivalence warnings.
 - Methodology page documenting endpoints, weights, and limitations.
